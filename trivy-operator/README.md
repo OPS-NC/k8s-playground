@@ -147,7 +147,7 @@ echo "UI: https://kyverno.${LAB_DOMAIN}  (source tab \"Trivy\")"
 | `operator.clusterComplianceEnabled` | **true** | same: compliance aggregates the node data collected above |
 | `trivy.mode` | `Standalone` | each job carries its own scan; on a large cluster prefer `builtInTrivyServer: true` (cached CVE database) |
 | `trivy.ignoreUnfixed` | **true** | shows only **fixable** CVEs — cuts the noise in a training context |
-| `trivy.severity` | `HIGH,CRITICAL` | focus on what is actionable |
+| `trivy.severity` | `HIGH,CRITICAL` | focus on what you can act on |
 | `serviceMonitor.enabled` | **false** | the `ServiceMonitor` CRD does not exist before the observability addon (otherwise the chart fails) |
 
 ### Files

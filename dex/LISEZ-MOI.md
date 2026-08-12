@@ -20,7 +20,7 @@
   Aucune base d'utilisateurs dans le cluster, aucun certificat à révoquer, aucun `kubeconfig` à
   distribuer.
 - Démontrer que l'autorisation suit un **groupe** : mets un utilisateur dans `k8s-admins` côté
-  Keycloak et `cluster-admin` suit — sors-l'en et c'est fini au jeton suivant.
+  Keycloak et `cluster-admin` suit ; sors-l'en et c'est fini au jeton suivant.
 - Expliquer, sur un cluster vivant, pourquoi le serveur d'API est le maillon le plus **dur** à
   modifier de cette chaîne, et à quel point ça se joue différemment sur Talos et sur kubeadm.
 
@@ -31,8 +31,8 @@
 
 Parce que l'apiserver ne connaît qu'**un seul** émetteur, figé dans sa ligne de commande, et que
 changer cette valeur redémarre le control plane. Dex est le point d'indirection : l'apiserver ne
-connaît jamais que `https://dex.lab.example.io`, et tout ce qui bouge — ajouter un second
-annuaire, changer de realm, faire tourner un secret de client — se fait dans la configuration de
+connaît jamais que `https://dex.lab.example.io`, et tout ce qui bouge (ajouter un second
+annuaire, changer de realm, faire tourner un secret de client) se fait dans la configuration de
 Dex, jamais sur le control plane. C'est exactement ce que fait un cluster managé derrière son SSO.
 
 ### Le montage en une phrase
@@ -73,13 +73,13 @@ Via le point d'entrée du dépôt :
 ```
 
 Chart `dex/dex` **`0.24.1`** (app **v2.44.0**), épinglé dans le script via `DEX_VERSION`
-(surchargeable). Idempotent — avec une exception assumée : les secrets de client ne sont générés
+(surchargeable). Idempotent, avec une exception assumée : les secrets de client ne sont générés
 que s'ils manquent, parce que les régénérer invaliderait en silence le client que l'opérateur
 Keycloak a déjà créé.
 
 > ⚠️ **Le script ne touche pas au serveur d'API.** Le brancher sur Dex redémarre le control
 > plane, et un émetteur injoignable l'empêche carrément de redémarrer. Un addon n'a pas à faire
-> ça en douce. Le script affiche à la place les commandes exactes pour ta distribution — cf.
+> ça en douce. Le script affiche à la place les commandes exactes pour ta distribution ; cf.
 > [Câbler le serveur d'API](#-câbler-le-serveur-dapi).
 
 <details>
@@ -102,7 +102,7 @@ kubectl apply -f dex/rbac.yaml
 
 ## 🧬 Talos vs kubeadm
 
-**C'est le composant où les deux labs divergent le plus** — et la divergence n'est pas dans Dex,
+**C'est le composant où les deux labs divergent le plus**, et la divergence n'est pas dans Dex,
 identique des deux côtés. Elle est dans la **seule chose que ce dépôt ne possède pas** : le
 serveur d'API Kubernetes.
 
@@ -117,7 +117,7 @@ serveur d'API Kubernetes.
 | Variables de profil | `APISERVER_OIDC_PATCH`, `APISERVER_OIDC_MECHANISM`, `apiserver_oidc_commands()` | les mêmes trois, d'autres valeurs |
 | Patch fourni ici | [`apiserver-oidc.talos.yaml`](apiserver-oidc.talos.yaml) | [`apiserver-oidc.kubeadm.yaml`](apiserver-oidc.kubeadm.yaml) |
 
-Tout le reste — le chart Dex, le CR du client Keycloak, l'`HTTPRoute`, les liaisons RBAC — est
+Tout le reste (le chart Dex, le CR du client Keycloak, l'`HTTPRoute`, les liaisons RBAC) est
 identique à l'octet près sur les deux labs.
 
 ## 🎓 Pas à pas guidé
@@ -167,17 +167,17 @@ Le `clientId` doit correspondre exactement au `clientID: dex` du connecteur Dex.
 
 > ⚠️ **Pourquoi pas le CRD `KeycloakOIDCClient`.** Keycloak 26.7 en fournit un, et ce serait la
 > façon naturelle de déclarer ce client. Il ne fonctionne pas, et il échoue **en silence** : le
-> CR s'applique, `kubectl apply` affiche `configured`, l'objet existe — et il n'est jamais
+> CR s'applique, `kubectl apply` affiche `configured`, l'objet existe, et il n'est jamais
 > réconcilié, donc le client n'apparaît jamais dans le realm. Tout ne se voit qu'au login, sous
 > la forme d'un `invalid_client`. Deux blocages indépendants, mesurés sur 26.7.0 :
 >
 > 1. le serveur exige la feature `client-admin-api:v2` (cf. `../keycloak/02-keycloak.yaml`),
->    **et** l'opérateur met en cache la liste des features du serveur — il continue de la
+>    **et** l'opérateur met en cache la liste des features du serveur : il continue de la
 >    signaler absente jusqu'à ce qu'on redémarre l'opérateur lui-même
 >    (`kubectl -n keycloak rollout restart deploy/keycloak-operator`) ;
 > 2. ensuite, `KeycloakClientBaseController` cherche un Secret nommé
 >    `<nom-du-CR-keycloak>-admin`, alors que le Secret d'amorçage de l'opérateur s'appelle
->    `keycloak-initial-admin` — un autre nom. Créer `keycloak-admin` avec `username`/`password`
+>    `keycloak-initial-admin`, un autre nom. Créer `keycloak-admin` avec `username`/`password`
 >    ne suffit pas non plus : le contrôleur meurt alors sur
 >    `Cannot invoke "String.getBytes(...)" because "src" is null`, il attend donc d'autres clés
 >    (vraisemblablement un service account, `client-id`/`client-secret`).
@@ -204,7 +204,7 @@ kubectl apply -f dex/rbac.yaml
 curl -sk "https://dex.${LAB_DOMAIN}/.well-known/openid-configuration" | jq '.issuer, .jwks_uri'
 ```
 
-L'`issuer` doit valoir exactement `https://dex.<LAB_DOMAIN>` — sans `/` final.
+L'`issuer` doit valoir exactement `https://dex.<LAB_DOMAIN>`, sans `/` final.
 
 ### 5. Câbler le serveur d'API
 
@@ -242,7 +242,7 @@ C'est la seule étape du dépôt qui **modifie le control plane**, donc la seule
 main. À lire avant de lancer quoi que ce soit :
 
 - Elle **ajoute** un authentifieur, elle n'en retire aucun. Le `kubeconfig` du lab et les
-  certificats client des composants continuent de marcher — c'est ce qui rend l'opération
+  certificats client des composants continuent de marcher, ce qui rend l'opération
   réversible.
 - Un `--oidc-issuer-url` faux (injoignable, ou avec un certificat non trusté) **empêche
   l'apiserver de démarrer**. Un control plane à la fois, en vérifiant
@@ -304,13 +304,13 @@ talosctl -n <IP du control plane> patch mc --patch @/tmp/oidc-ca.talos.yaml
 ### kubeadm
 
 Le manifeste de l'apiserver est un fichier sur chaque control plane, régénéré par `kubeadm`
-depuis la ConfigMap `kubeadm-config`. Éditer le manifeste directement marche — jusqu'au
+depuis la ConfigMap `kubeadm-config`. Éditer le manifeste directement marche, jusqu'au
 prochain `kubeadm upgrade` qui l'écrase en silence. La ConfigMap est donc la source de vérité :
 
 > ⚠️ **Le document `InitConfiguration` ci-dessous n'est pas optionnel.** `advertiseAddress` vit
 > dans l'`InitConfiguration`, et la ConfigMap `kubeadm-config` ne stocke **que** la
 > `ClusterConfiguration`. Donner la seule `ClusterConfiguration` à `kubeadm` le fait redéfaut
-> sur l'interface de route par défaut — sur une VM Vagrant c'est `eth0`, l'adresse NAT
+> sur l'interface de route par défaut : sur une VM Vagrant c'est `eth0`, l'adresse NAT
 > VirtualBox **`10.0.2.15`, identique sur toutes les VM et routable depuis aucune**. Le Service
 > `kubernetes` annonce alors cette adresse et **tous les pods perdent l'API** (`dial tcp
 > 10.96.0.1:443: connect: connection refused`). Le symptôme est trompeur : `kubectl` depuis
@@ -357,13 +357,13 @@ vagrant ssh k8s-cp1 -c 'sudo tee /etc/kubernetes/pki/oidc-ca.crt >/dev/null' \
 
 ## 🔧 Ce que fait le script
 
-1. crée le namespace `dex` et les deux secrets de client — en ne les générant **que s'ils
+1. crée le namespace `dex` et les deux secrets de client, en ne les générant **que s'ils
    manquent** ;
 2. applique le CR `KeycloakOIDCClient` avec le domaine substitué, et attend `Ready` ;
 3. installe le chart Dex avec les values rendues, et attend le déroulement ;
 4. applique l'`HTTPRoute` et les deux `ClusterRoleBinding` ;
 5. affiche les commandes de câblage de l'apiserver pour la distribution détectée, puis le
-   contexte `kubectl` — il n'exécute ni l'un ni l'autre.
+   contexte `kubectl` ; il n'exécute ni l'un ni l'autre.
 
 ### Fichiers
 
@@ -409,7 +409,7 @@ Aucune ligne de `rbac.yaml` ne nomme une personne : les sujets sont des **groupe
 (`kind: Group`, `oidc:k8s-admins` / `oidc:k8s-viewers`). Ajouter un collègue est une
 appartenance de groupe dans Keycloak, jamais une commande `kubectl`.
 
-Un second contexte, pour que les deux coexistent — même cluster, même issuer, autre compte.
+Un second contexte, pour que les deux coexistent : même cluster, même issuer, autre compte.
 La séparation du cache n'est pas un détail : sans `--token-cache-dir` distinct, kubelogin
 réutilise le token de `demo` en cache et le contexte « viewer » reste silencieusement admin.
 
@@ -436,7 +436,7 @@ kubectl --context=oidc-viewer auth can-i get secrets # no  <- `view` exclut les 
 ```
 
 > ⚠️ **`view` n'est pas « tout lire ».** Il n'accorde rien sur les objets à portée cluster :
-> `kubectl --context=oidc-viewer get nodes` est donc **Forbidden** — c'est le ClusterRole qui
+> `kubectl --context=oidc-viewer get nodes` est donc **Forbidden** : c'est le ClusterRole qui
 > fonctionne, pas le login qui casse. Teste avec `get pods`, que `view` autorise bien.
 
 ### Basculer d'un compte à l'autre
@@ -463,7 +463,7 @@ le plus rapide pour tenir les deux identités en parallèle.
 > ⚠️ **Un logout ne révoque pas un token déjà émis.** L'apiserver valide une signature et une
 > expiration, pas un état de session : après `logout-all`, un token présent dans le cache de
 > kubelogin reste utilisable jusqu'à son expiration. Pour réellement couper l'accès d'un compte,
-> désactive l'utilisateur (`enabled: false`) — ou vide le cache local. `logout-all` empêche
+> désactive l'utilisateur (`enabled: false`), ou vide le cache local. `logout-all` empêche
 > seulement le PROCHAIN login d'être silencieux.
 
 > 💡 Un `auth whoami` qui renvoie l'utilisateur précédent est le symptôme d'une session SSO
@@ -486,7 +486,7 @@ kubectl --context=oidc get pods -A                              # marche encore 
 ```
 
 Pas une commande `kubectl` n'a été nécessaire pour changer ces droits, et rien n'a été révoqué
-dans le cluster. C'est tout l'intérêt — et le cache est tout le bémol : **un jeton déjà émis
+dans le cluster. C'est tout l'intérêt, et le cache est tout le bémol : **un jeton déjà émis
 garde ses groupes jusqu'à son expiration.** Le déprovisionnement OIDC n'est jamais instantané.
 
 ## 🚑 Dépannage
@@ -525,13 +525,13 @@ garde ses groupes jusqu'à son expiration.** Le déprovisionnement OIDC n'est ja
 - **Le préfixe `oidc:` est porteur.** Sans lui, un annuaire qui déclare un groupe
   `system:masters` prend le cluster. Si tu le changes, change aussi `rbac.yaml`.
 - **Ne jamais retirer les authentifieurs par certificat.** OIDC s'y ajoute ; un cluster dont la
-  seule porte est un IdP est un cluster où l'on ne rentre plus quand l'IdP est tombé — et ici,
+  seule porte est un IdP est un cluster où l'on ne rentre plus quand l'IdP est tombé, et ici,
   l'IdP tourne *dans* ce cluster.
 - **`insecureEnableGroups` est mal nommé mais obligatoire** : sans lui, le connecteur OIDC
   générique de Dex jette les groupes de l'amont, sans rien dire.
 - **Les secrets de client sont générés une fois.** Relancer le script ne les fait pas tourner,
   volontairement : régénérer celui de `dex` d'un seul côté casserait le client sans la moindre
-  erreur visible. Les faire tourner délibérément — les deux namespaces, puis redémarrer Dex.
+  erreur visible. Les faire tourner délibérément : les deux namespaces, puis redémarrer Dex.
 - **Éditer `/etc/kubernetes/manifests/kube-apiserver.yaml` à la main sur kubeadm** tient jusqu'au
   prochain `kubeadm upgrade`, qui le régénère depuis `kubeadm-config`.
 

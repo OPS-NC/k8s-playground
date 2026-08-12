@@ -13,7 +13,7 @@
 
 A central vault for everything the lab must not store in cleartext: application secrets (KV-v2),
 PostgreSQL passwords rotated automatically (`database` engine), internal certificates (`pki`
-engine). Consumers never talk to Vault directly — that is the VSO's job.
+engine). Consumers never talk to Vault directly; that is the VSO's job.
 
 What gets set up here:
 
@@ -51,12 +51,12 @@ Through the repository entry point:
 
 Installs the chart, **initializes** Vault, **unseals** the 3 pods and applies the `HTTPRoute`.
 Idempotent: it only initializes if Vault is not already initialized, and only unseals the pods
-that are actually sealed — so it is also **the command to re-run after a reboot**, which always
+that are actually sealed, so it is also **the command to re-run after a reboot**, which always
 brings the pods back sealed (§🔐). `VAULT_CHART_VERSION=…` overrides the chart version.
 
 > 🔐 **The unseal keys and the root token land in `_out/vault-init.json`** (mode `0600`, and
 > `_out/` is gitignored). The script never prints them. That file is the **only** copy: lose it
-> and Vault is unrecoverable — back it up outside the repo. See §🔐 below.
+> and Vault is unrecoverable, so back it up outside the repo. See §🔐 below.
 
 <details>
 <summary>The chart alone, by hand</summary>
@@ -157,7 +157,7 @@ echo "UI: https://vault.${LAB_DOMAIN}  (token: \$ROOT)"
 
 ## 🔐 Initialize + unseal
 
-`vault-up.sh` already did this — the commands below are the manual equivalent, useful to
+`vault-up.sh` already did this; the commands below are the manual equivalent, useful to
 understand or to recover by hand. 5 unseal keys, **threshold of 3**.
 
 > ⚠️ **`vault-1` and `vault-2` cannot be unsealed straight away.** With integrated Raft they
@@ -186,11 +186,11 @@ done; done
 jq -r .root_token vault-init.json
 ```
 
-> ⚠️ **`vault-init.json` holds the 5 unseal keys AND the root token.** Never commit it —
+> ⚠️ **`vault-init.json` holds the 5 unseal keys AND the root token.** Never commit it:
 > `vault-up.sh` writes it to `_out/vault-init.json` precisely because `_out/` is gitignored.
 > Every **pod restart** (chart upgrade, node down, node reboot / `vagrant halt`) brings it back **sealed**:
 > re-run `./vault-cluster/vault-up.sh` (or unseal by hand with 3 of the 5 keys). A real deployment would use **auto-unseal** (the
-> Transit engine of another Vault, or a cloud KMS) — out of scope for the lab.
+> Transit engine of another Vault, or a cloud KMS), out of scope for the lab.
 
 The UI and the API are exposed by the script's step `[4/4]`. To re-apply that route alone:
 
@@ -241,7 +241,7 @@ emitted by a standby. The certificate is the wildcard carried by the `https` lis
 `main-gateway` (annotation `cert-manager.io/cluster-issuer`, see
 `../envoy-gateway/Envoy-Proxy.yml`). With the default `LAB_ACME_ISSUER=staging` it is **not
 publicly trusted**: expect a browser warning, or use `curl -k`. Set `LAB_ACME_ISSUER=prod` for a
-trusted cert — mind the **5 certificates/week** cap.
+trusted cert, minding the **5 certificates/week** cap.
 
 > ⚠️ **The UI is only reachable once Vault is unsealed.** `vault-active` has no endpoint until a
 > leader is elected: the route then answers **503**. After a cluster reboot you must **unseal
@@ -250,22 +250,22 @@ trusted cert — mind the **5 certificates/week** cap.
 ## ⚠️ Pitfalls
 
 - **`longhorn` (3 replicas) under Raft = 9 copies for 3 logical nodes.** `values.yaml:26` uses
-  the `longhorn` StorageClass, which replicates **3× at the block level** — while Vault Raft
+  the `longhorn` StorageClass, which replicates **3× at the block level**, while Vault Raft
   already replicates **3× at the application level**. This is exactly the case
   `../longhorn/longhorn-r1-storageclass.yaml` tells you to avoid ("replication already handled at
   the application level"), and that CloudNativePG gets right with `longhorn-r1`. On the shared OS
   disk (~20 GB/node) it feeds `ReplicaSchedulingFailure`. To fix it: set
   `server.dataStorage.storageClass` to `longhorn-r1`. Careful, **a PVC's StorageClass is
-  immutable**: you have to delete the 3 `data-vault-*` PVCs, hence **reinitialize Vault** — do it
+  immutable**: you have to delete the 3 `data-vault-*` PVCs, hence **reinitialize Vault**; do it
   before you put anything in there.
 - **Manual unsealing, after every reboot.** No auto-unseal in this lab (see §🔐). A pod that
   restarts is an unusable pod until 3 keys have been presented to it.
 - **[`../chaos-kube/`](../chaos-kube/README.md) excludes this namespace, and must keep doing so.**
   chaoskube deletes a random pod every hour; Raft survives the loss, but the pod comes back
-  **sealed**. Un-exclude `vault` and within a few hours all 3 are sealed and Vault is down —
+  **sealed**. Un-exclude `vault` and within a few hours all 3 are sealed and Vault is down;
   recovery is `vault-up.sh` after every single kill.
 - **Putting `VAULT_ADDR` / `VAULT_TOKEN` / `VAULT_UNSEAL_KEY_*` in `lab.env` does NOTHING.** No
-  script in the repo reads those keys from `lab.env` — the only field picked out of that file is
+  script in the repo reads those keys from `lab.env`; the only field picked out of that file is
   `CLOUDFLARE_API_TOKEN`, by an explicit `grep` in `../platform-up.sh` (line 30). The scripts in
   `../vault-secret-operator/vault/` only read the **environment**. To really load `lab.env` into
   your shell:
@@ -276,7 +276,7 @@ trusted cert — mind the **5 certificates/week** cap.
   `lab.env` is gitignored, but storing unseal keys in it makes it as sensitive as
   `vault-init.json`: same precautions.
 - **The data does not survive a PVC purge.** It survives reboots (Longhorn partition), but a
-  `helm uninstall` followed by `kubectl delete pvc` destroys the Raft — and with it the whole
+  `helm uninstall` followed by `kubectl delete pvc` destroys the Raft, and with it the whole
   content of the vault, including everything the VSO references.
 - **`vault status` returns "standby" on 2 pods out of 3**: that is how HA Raft normally works (a
   single leader). Write commands must target `vault-active`, not `vault-0`.

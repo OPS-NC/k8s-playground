@@ -148,7 +148,7 @@ echo "UI : https://kyverno.${LAB_DOMAIN}  (onglet source « Trivy »)"
 | `operator.clusterComplianceEnabled` | **true** | idem : la conformité agrège les données de node collectées ci-dessus |
 | `trivy.mode` | `Standalone` | chaque job embarque son scan ; pour un gros cluster préférer `builtInTrivyServer: true` (base CVE en cache) |
 | `trivy.ignoreUnfixed` | **true** | n'affiche que les CVE **corrigeables** — réduit le bruit en formation |
-| `trivy.severity` | `HIGH,CRITICAL` | on se concentre sur l'actionnable |
+| `trivy.severity` | `HIGH,CRITICAL` | on se concentre sur ce sur quoi on peut agir |
 | `serviceMonitor.enabled` | **false** | le CRD `ServiceMonitor` n'existe pas avant l'addon observability (sinon le chart échoue) |
 
 ### Fichiers

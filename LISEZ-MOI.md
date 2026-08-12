@@ -127,7 +127,7 @@ Un `Vagrantfile` est la marque non ambiguë d'un lab : il est là **dès le clon
 passe volontairement **avant** la règle 4, pour qu'un `_out/` résiduel (ou un `lab.env` déposé ici
 pour un test) ne puisse jamais masquer le vrai lab situé juste au-dessus.
 
-Chaque script affiche sa résolution avant de toucher à quoi que ce soit — une ligne, à lire :
+Chaque script affiche sa résolution avant de toucher à quoi que ce soit, sur une ligne :
 
 ```
     profil kubeadm (Debian 13 + kubeadm) · domaine *.kubeadm.lab.example.io · lab.env absent (défauts)

@@ -10,7 +10,7 @@
 > (TLS wildcard `*.lab.example.io`), et chaque addon s'y branche avec une `HTTPRoute`.
 
 > 🌐 **`lab.example.io` est le domaine NEUTRE du dépôt (public)** : `platform-up.sh` le
-> remplace par `LAB_DOMAIN` (`lab.env`) — hostname de l'écouteur `https` et nom du Secret TLS.
+> remplace par `LAB_DOMAIN` (`lab.env`) : hostname de l'écouteur `https` et nom du Secret TLS.
 > Cf. [`../LISEZ-MOI.md`](../LISEZ-MOI.md#-lab_domain--le-domaine-des-ui).
 
 ## 🎯 À quoi ça sert
@@ -34,7 +34,7 @@
 | Résolution de `*.lab.example.io → 192.168.56.200` | les routes matchent par hostname | `dig +short argo.lab.example.io` |
 
 Le Secret TLS vient de [`../self-signed/`](../self-signed/LISEZ-MOI.md) quand
-`SELF_SIGNED=true` (le défaut — une AC locale, sans domaine ni token) ou de
+`SELF_SIGNED=true` (le défaut : une AC locale, sans domaine ni token) ou de
 [`../cert-manager/`](../cert-manager/LISEZ-MOI.md) + un token Cloudflare quand
 `SELF_SIGNED=false`. Le Gateway est le même dans les deux cas : seule l'annotation change. De
 même, la résolution peut être une ligne `/etc/hosts` (auto-signé) ou un enregistrement public
@@ -58,7 +58,7 @@ Le contrôleur **est** installé par la plateforme, étape `[2/4]` :
 
 Chart OCI `oci://docker.io/envoyproxy/gateway-helm` **`1.8.3`**, épinglé dans
 `../platform-up.sh` (`ENVOY_GW_VERSION`, surchargeable). Le chart installe aussi les **CRD
-Gateway API standard** — dont dépend cert-manager (`config.enableGatewayAPI=true`). Le script
+Gateway API standard**, dont dépend cert-manager (`config.enableGatewayAPI=true`). Le script
 applique ensuite `Envoy-Proxy.yml`, puis attend l'IP LoadBalancer (30 × 5 s).
 
 <details>
@@ -82,8 +82,8 @@ choses : le **domaine par défaut** (`talos.lab.example.io` / `kubeadm.lab.examp
 
 > ℹ️ Un seul détail dépend du CNI (pas de la distribution) : `loadBalancerClass:
 > io.cilium/l2-announcer` dans `Envoy-Proxy.yml`. `platform-up.sh` la RETIRE quand
-> `CNI != cilium`, sinon l'annonceur qui sert ce Service dans ce cas —
-> [`../metallb/`](../metallb/LISEZ-MOI.md) — l'ignorerait et l'IP resterait `<pending>` avec un
+> `CNI != cilium`, sinon l'annonceur qui sert ce Service dans ce cas,
+> [`../metallb/`](../metallb/LISEZ-MOI.md), l'ignorerait et l'IP resterait `<pending>` avec un
 > pool parfaitement valide à côté.
 
 ## 🎓 Pas à pas guidé (formation)
@@ -161,7 +161,7 @@ Ne pas confondre les deux Deployments de `envoy-gateway-system` :
 Ce second Deployment est le passage unique de toutes les UI (une seule IP LoadBalancer, `.200`),
 d'où le **`replicas: 2`** figé dans `Envoy-Proxy.yml` : le Service garde un endpoint prêt pendant
 qu'un pod est reprogrammé, qu'un node redémarre, ou que [`../chaos-kube/`](../chaos-kube/LISEZ-MOI.md)
-le tire dans sa loterie horaire. Les deux pods partagent la même IP — rien à changer côté DNS ni
+le tire dans sa loterie horaire. Les deux pods partagent la même IP : rien à changer côté DNS ni
 dans les `HTTPRoute`.
 
 ```bash
@@ -171,7 +171,7 @@ kubectl -n envoy-gateway-system get deploy \
 
 > ℹ️ Rien n'épingle les deux pods sur des nodes **différents** : le scheduler les répartit de
 > lui-même, mais ce n'est pas une garantie. Pour une garantie dure, ajouter un `podAntiAffinity`
-> sous `envoyDeployment.pod.affinity` — avec une règle `required`, rester sous le nombre de
+> sous `envoyDeployment.pod.affinity` : avec une règle `required`, rester sous le nombre de
 > workers sinon les pods en trop restent `Pending`.
 
 ### Les deux écouteurs (déjà câblés, rien à ajouter)
@@ -184,14 +184,14 @@ kubectl -n envoy-gateway-system get deploy \
 L'annotation `cert-manager.io/cluster-issuer` sur le Gateway suffit à ce que cert-manager crée
 le `Certificate`, résolve le challenge DNS-01 et remplisse le Secret. Le manifeste versionné
 porte `letsencrypt-staging` ; `platform-up.sh` la réécrit depuis `LAB_ACME_ISSUER` (`staging`
-par défaut, `prod` sur demande — attention au plafond de **5 certificats/semaine** en
+par défaut, `prod` sur demande, en surveillant le plafond de **5 certificats/semaine** en
 production). Le mécanisme est détaillé dans
 [`../cert-manager/LISEZ-MOI.md`](../cert-manager/LISEZ-MOI.md).
 
 > ℹ️ **Avec le défaut `SELF_SIGNED=true`, `platform-up.sh` retire purement et simplement cette
 > annotation** et remplit exactement le même Secret avec un wildcard signé par `openssl`
 > ([`../self-signed/`](../self-signed/LISEZ-MOI.md)). Les `certificateRefs` ci-dessus ne
-> changent pas — c'est précisément pour ça qu'aucun addon n'a à savoir dans quel mode TLS
+> changent pas, et c'est précisément pour ça qu'aucun addon n'a à savoir dans quel mode TLS
 > tourne le lab.
 
 ### Brancher une application
@@ -213,7 +213,7 @@ spec:
 ```
 
 La route peut vivre dans **son** namespace (le Gateway accepte `from: All`) ; le backend doit,
-lui, être dans le même namespace que la route — sinon il faut un `ReferenceGrant`.
+lui, être dans le même namespace que la route ; sinon il faut un `ReferenceGrant`.
 
 ## ✅ Vérifier
 
@@ -256,19 +256,19 @@ kubectl delete -f envoy-gateway/GW-Example.yml      # à retirer après la démo
 - **`ADDRESS` vide / `<pending>`** → le problème est côté [`../cilium/`](../cilium/LISEZ-MOI.md)
   (pool absent ou annonce L2 inactive), pas ici.
 - **404 sur une route** → chemin/hostname qui ne matche rien, `sectionName` absent ou faux, ou
-  hostname hors du wildcard (`app.lab.example.io` ✔, `app.lab.example.io` ✘ — le wildcard ne
+  hostname hors du wildcard (`app.lab.example.io` ✔, `app.lab.example.io` ✘ : le wildcard ne
   couvre **qu'un** niveau).
 - **Les UI exposées derrière ce Gateway n'ont pas toutes d'authentification.** L'UI **Longhorn**
   (`../longhorn/httproute.yaml`) n'en a **aucune** ; l'UI Policy Reporter non plus (rien n'est
   configuré dans `../kyverno/policy-reporter-values.yaml`). Publiées sur le VIP, elles sont
-  accessibles à quiconque atteint `.200` — donc à tout peer Tailscale autorisé. Pour les
+  accessibles à quiconque atteint `.200`, donc à tout peer Tailscale autorisé. Pour les
   protéger : `SecurityPolicy` Envoy Gateway (Basic Auth / OIDC) ciblant la route. Vault et
   Argo CD, eux, ont leur propre authentification.
 - **`GW-Example.yml` viole les policies du dépôt lui-même** : `ealen/echo-server:latest` est
   refusé par `disallow-latest-tag` ([`../kyverno/`](../kyverno/LISEZ-MOI.md)), et
   `nginxdemos/nginx-hello:plain-text` est un **tag flottant** (il passe la policy mais ne fixe
   aucune version). Les deux apps violeraient aussi le profil PodSecurity `restricted`
-  (`allowPrivilegeEscalation`, `capabilities`, `runAsNonRoot`, `seccompProfile`) — mais sur
+  (`allowPrivilegeEscalation`, `capabilities`, `runAsNonRoot`, `seccompProfile`), mais sur
   kubeadm l'admission PodSecurity n'applique **rien** au niveau cluster par défaut : personne ne
   proteste tant qu'on n'a pas étiqueté le namespace ou installé Kyverno. Support de démo idéal
   pour « voici ce qu'une policy attrape ».
@@ -283,6 +283,6 @@ kubectl delete -f envoy-gateway/GW-Example.yml      # à retirer après la démo
 - [Envoy Gateway — documentation](https://gateway.envoyproxy.io/docs/)
 - [Envoy Gateway — SecurityPolicy (Basic Auth, OIDC, JWT)](https://gateway.envoyproxy.io/docs/tasks/security/)
 - [`../cilium/LISEZ-MOI.md`](../cilium/LISEZ-MOI.md) — d'où vient le VIP ·
-  [`../cert-manager/LISEZ-MOI.md`](../cert-manager/LISEZ-MOI.md) — d'où vient le certificat
+  [`../cert-manager/LISEZ-MOI.md`](../cert-manager/LISEZ-MOI.md) pour l'origine du certificat
   avec `SELF_SIGNED=false`, et [`../self-signed/LISEZ-MOI.md`](../self-signed/LISEZ-MOI.md)
   avec le défaut `SELF_SIGNED=true`

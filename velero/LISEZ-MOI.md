@@ -29,8 +29,7 @@ deux, et les fait au même endroit — le bucket `velero` du MinIO du lab.
 
 ### Deux coûts, deux cadences
 
-La distinction ci-dessus n'est pas théorique : c'est pour ça qu'il y a **deux** schedules et non
-un seul.
+C'est cette distinction qui impose **deux** schedules plutôt qu'un seul.
 
 | Schedule | Cron | Ce qu'il écrit | TTL | Coût par tick |
 |---|---|---|---|---|

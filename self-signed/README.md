@@ -19,7 +19,7 @@ throwaway lab on a host-only network, that is a lot of setup for a certificate n
 outside your machine will ever see.
 
 The trade-off is the only one that matters here: the certificate is **not publicly
-trusted**. Browsers warn until you import the CA once — see [🌐 Access](#-access).
+trusted**. Browsers warn until you import the CA once; see [🌐 Access](#-access).
 
 | | `SELF_SIGNED=true` (this page) | `SELF_SIGNED=false` ([`cert-manager/`](../cert-manager/README.md)) |
 |---|---|---|
@@ -40,7 +40,7 @@ trusted**. Browsers warn until you import the CA once — see [🌐 Access](#-ac
 | `LAB_DOMAIN` set in `lab.env` | drives the SAN and the Secret name | `sed -n 's/^LAB_DOMAIN=//p' lab.env` |
 
 No DNS zone, no API token, no inbound port. The domain **does not have to exist
-publicly** — it only has to resolve on the machine you browse from.
+publicly**: it only has to resolve on the machine you browse from.
 
 ## ⚡ Install
 
@@ -66,7 +66,7 @@ valid.
 
 ## 🧬 Talos vs kubeadm
 
-A single difference — cosmetic, but useful when both labs run side by side: the **CA subject**
+A single difference, cosmetic but useful when both labs run side by side: the **CA subject**
 and the suggested file name for the trust store import.
 
 | | Talos | kubeadm |
@@ -121,7 +121,7 @@ openssl x509 -in tls.crt -noout -text | grep -A1 'Subject Alternative Name'
 ### 4. The TLS Secret `main-gateway` expects
 
 The name **must** be `wildcard-<domain-with-dashes>-tls`: that is what the `https` listener
-references. cert-manager would fill the very same Secret — the Gateway never knows which mode
+references. cert-manager would fill the very same Secret, and the Gateway never knows which mode
 you picked.
 
 ```bash
@@ -173,7 +173,7 @@ so nothing ever tries to take the Secret over.
 
 ### Why the material lives in `_out/`
 
-`_out/` is **gitignored** — the CA private key can never end up in a commit. It also sits
+`_out/` is **gitignored**, so the CA private key can never end up in a commit. It also sits
 on the **host**, not in etcd, so it **survives `vagrant destroy`**: you import the CA into
 your trust store once and every future rebuild of the lab is trusted immediately. That is
 the opposite of the ACME path, where each rebuild burns a fresh certificate.
@@ -187,7 +187,7 @@ The script rebuilds the leaf (never the CA) when:
 - `LAB_DOMAIN` changed, so the SAN no longer covers the lab.
 
 Overridable knobs: `CA_DAYS` (3650), `CERT_DAYS` (825), `RENEW_DAYS` (30). 825 days is the
-ceiling browsers accept for a server certificate — do not raise `CERT_DAYS` above it.
+ceiling browsers accept for a server certificate; do not raise `CERT_DAYS` above it.
 
 ### Files
 
@@ -227,10 +227,10 @@ Two things stand between you and a green padlock.
 ```
 
 `192.168.56.200` is the Gateway's `EXTERNAL-IP` (`LB_POOL_START`). If you do own a DNS
-zone, a wildcard `A` record is nicer — see
+zone, a wildcard `A` record is nicer; see
 [`../README.md`](../README.md#-remote-access-tailscale--cloudflare).
 
-**2. Trust the CA** — once, and it holds across every rebuild:
+**2. Trust the CA**, once, and it holds across every rebuild:
 
 ```bash
 # Linux (Debian/Ubuntu), system store
@@ -245,24 +245,24 @@ sudo security add-trusted-cert -d -r trustRoot \
 **Firefox has its own store** and ignores the system one: Settings → Privacy & Security →
 Certificates → View Certificates → Authorities → Import → `_out/self-signed/ca.crt`.
 
-Skipping this step is fine too — you just click through the browser warning on each UI.
+Skipping this step is fine too; you just click through the browser warning on each UI.
 
 ## ⚠️ Pitfalls
 
 - **Switching `false` → `true` on a live cluster** leaves cert-manager behind, and its
   `Certificate` object keeps reconciling the Secret. Re-running `platform-up.sh` removes
-  the Gateway annotation, which makes cert-manager drop the `Certificate` — but if the
+  the Gateway annotation, which makes cert-manager drop the `Certificate`, but if the
   object survives, delete it explicitly, otherwise it overwrites the self-signed Secret:
   `kubectl -n envoy-gateway-system delete certificate <wildcard>-tls`.
 - **Switching `true` → `false`** does the reverse: delete the self-signed Secret so
   cert-manager issues a fresh one
   (`kubectl -n envoy-gateway-system delete secret <wildcard>-tls`).
 - **Deleting `_out/` throws the CA away.** A new CA means re-importing it into every trust
-  store. `_out/` is gitignored and never backed up — if you care about the CA, copy
+  store. `_out/` is gitignored and never backed up: if you care about the CA, copy
   `ca.crt` **and** `ca.key` somewhere safe before a cleanup.
 - **The CA private key is a real secret.** Anyone holding `_out/self-signed/ca.key` can
   forge a certificate for **any** domain that your trust store will accept, not just the
-  lab's. That is the price of importing a CA rather than a single certificate — keep the
+  lab's. That is the price of importing a CA rather than a single certificate, so keep the
   file at `600` (the script sets it) and do not copy it around.
 - **No in-cluster renewal.** Nothing watches the expiry: after 825 days, or after 795 with
   the 30-day margin, you re-run `selfsigned-up.sh`. For a lab that is rebuilt regularly,
@@ -270,7 +270,7 @@ Skipping this step is fine too — you just click through the browser warning on
 - **A single wildcard level**: `*.<LAB_DOMAIN>` covers `argo.<LAB_DOMAIN>`, not
   `a.b.<LAB_DOMAIN>`. Same constraint as the ACME path.
 - **`curl` without `--cacert` fails** with `unable to get local issuer certificate`. That
-  is the certificate doing its job, not a bug — pass `--cacert _out/self-signed/ca.crt`,
+  is the certificate doing its job, not a bug: pass `--cacert _out/self-signed/ca.crt`,
   or import the CA.
 
 ## 📚 References

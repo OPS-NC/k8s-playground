@@ -257,7 +257,7 @@ kubectl apply -f keycloak/02-keycloak.yaml
 curl -sk https://keycloak.lab.example.io/realms/lab | jq .realm
 ```
 
-Now the other direction — a genuinely empty database:
+Now the other direction, an empty database:
 
 ```bash
 kubectl -n keycloak delete keycloakrealmimport lab

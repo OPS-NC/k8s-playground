@@ -11,7 +11,7 @@
 > an `HTTPRoute`.
 
 > 🌐 **`lab.example.io` is the repo's NEUTRAL domain (it is public)**: `platform-up.sh`
-> replaces it with `LAB_DOMAIN` (`lab.env`) — hostname of the `https` listener and name of the
+> replaces it with `LAB_DOMAIN` (`lab.env`): hostname of the `https` listener and name of the
 > TLS Secret. See [`../README.md`](../README.md#-lab_domain--the-ui-domain).
 
 ## 🎯 Purpose
@@ -35,7 +35,7 @@
 | Name resolution for `*.lab.example.io → 192.168.56.200` | routes match by hostname | `dig +short argo.lab.example.io` |
 
 The TLS Secret comes from [`../self-signed/`](../self-signed/README.md) when
-`SELF_SIGNED=true` (the default — a local CA, no domain and no token needed) or from
+`SELF_SIGNED=true` (the default: a local CA, no domain and no token needed) or from
 [`../cert-manager/`](../cert-manager/README.md) + a Cloudflare token when `SELF_SIGNED=false`.
 The Gateway is the same either way: only the annotation differs. Likewise, resolution can be
 an `/etc/hosts` line (self-signed) or a public **DNS-only** record (ACME).
@@ -56,7 +56,7 @@ The controller **is** installed by the platform, step `[2/4]`:
 ```
 
 OCI chart `oci://docker.io/envoyproxy/gateway-helm` **`1.8.3`**, pinned in `../platform-up.sh`
-(`ENVOY_GW_VERSION`, overridable). The chart also installs the **standard Gateway API CRDs** —
+(`ENVOY_GW_VERSION`, overridable). The chart also installs the **standard Gateway API CRDs**,
 which cert-manager depends on (`config.enableGatewayAPI=true`). The script then applies
 `Envoy-Proxy.yml` and waits for the LoadBalancer IP (30 × 5 s).
 
@@ -80,8 +80,8 @@ domain** (`talos.lab.example.io` / `kubeadm.lab.example.io`) and **where the lab
 
 > ℹ️ One detail depends on the CNI (not on the distribution): `loadBalancerClass:
 > io.cilium/l2-announcer` in `Envoy-Proxy.yml`. `platform-up.sh` STRIPS it when
-> `CNI != cilium`, otherwise the announcer that serves this Service in that case —
-> [`../metallb/`](../metallb/README.md) — would ignore it and the IP would stay `<pending>`
+> `CNI != cilium`, otherwise the announcer that serves this Service in that case,
+> [`../metallb/`](../metallb/README.md), would ignore it and the IP would stay `<pending>`
 > with a perfectly valid pool next to it.
 
 ## 🎓 Guided walkthrough (step by step)
@@ -159,7 +159,7 @@ Do not confuse the two Deployments in `envoy-gateway-system`:
 That second one is the single path for every UI (one LoadBalancer IP, `.200`), so
 `Envoy-Proxy.yml` pins it at **`replicas: 2`**: the Service keeps a ready endpoint while a pod
 is being rescheduled, a node reboots, or [`../chaos-kube/`](../chaos-kube/README.md) draws it
-in its hourly lottery. Both pods share the same IP — nothing to change in DNS or in any
+in its hourly lottery. Both pods share the same IP, so nothing changes in DNS or in any
 `HTTPRoute`.
 
 ```bash
@@ -169,7 +169,7 @@ kubectl -n envoy-gateway-system get deploy \
 
 > ℹ️ Nothing pins the two pods to **different** nodes: the scheduler spreads them on its own,
 > but that is not a guarantee. For a hard guarantee, add a `podAntiAffinity` under
-> `envoyDeployment.pod.affinity` — with a `required` rule, keep it under the number of workers
+> `envoyDeployment.pod.affinity`: with a `required` rule, keep it under the number of workers
 > or the surplus pods stay `Pending`.
 
 ### The two listeners (already wired, nothing to add)
@@ -182,12 +182,12 @@ kubectl -n envoy-gateway-system get deploy \
 The `cert-manager.io/cluster-issuer` annotation on the Gateway is enough for cert-manager to
 create the `Certificate`, solve the DNS-01 challenge and fill the Secret. The versioned
 manifest carries `letsencrypt-staging`; `platform-up.sh` rewrites it from `LAB_ACME_ISSUER`
-(`staging` by default, `prod` on demand — mind the **5 certificates/week** production cap). The
+(`staging` by default, `prod` on demand, minding the **5 certificates/week** production cap). The
 mechanism is detailed in [`../cert-manager/README.md`](../cert-manager/README.md).
 
 > ℹ️ **With the default `SELF_SIGNED=true`, `platform-up.sh` strips that annotation entirely**
 > and fills the very same Secret with an `openssl`-signed wildcard
-> ([`../self-signed/`](../self-signed/README.md)). The `certificateRefs` above do not change —
+> ([`../self-signed/`](../self-signed/README.md)). The `certificateRefs` above do not change,
 > which is exactly why no addon has to care which TLS mode the lab runs.
 
 ### Attaching an application
@@ -209,7 +209,7 @@ spec:
 ```
 
 The route can live in **its own** namespace (the Gateway accepts `from: All`); the backend, on
-the other hand, must be in the same namespace as the route — otherwise you need a
+the other hand, must be in the same namespace as the route; otherwise you need a
 `ReferenceGrant`.
 
 ## ✅ Verify
@@ -253,19 +253,19 @@ kubectl delete -f envoy-gateway/GW-Example.yml      # remove after the demo
 - **Empty `ADDRESS` / `<pending>`** → the problem is on the [`../cilium/`](../cilium/README.md)
   side (missing pool or inactive L2 announcement), not here.
 - **404 on a route** → path/hostname matching nothing, `sectionName` missing or wrong, or a
-  hostname outside the wildcard (`app.lab.example.io` ✔, `app.lab.example.io` ✘ — the
+  hostname outside the wildcard (`app.lab.example.io` ✔, `app.lab.example.io` ✘: the
   wildcard covers **one** level only).
 - **Not every UI exposed behind this Gateway has authentication.** The **Longhorn** UI
   (`../longhorn/httproute.yaml`) has **none**; neither does the Policy Reporter UI (nothing is
   configured in `../kyverno/policy-reporter-values.yaml`). Published on the VIP, they are
-  reachable by anyone who reaches `.200` — so by every authorized Tailscale peer. To protect
+  reachable by anyone who reaches `.200`, so by every authorized Tailscale peer. To protect
   them: an Envoy Gateway `SecurityPolicy` (Basic Auth / OIDC) targeting the route. Vault and
   Argo CD do have their own authentication.
 - **`GW-Example.yml` violates the repo's own policies**: `ealen/echo-server:latest` is rejected by
   `disallow-latest-tag` ([`../kyverno/`](../kyverno/README.md)), and
   `nginxdemos/nginx-hello:plain-text` is a **floating tag** (it passes the policy but pins no
   version). Both apps would also trip the `restricted` PodSecurity profile
-  (`allowPrivilegeEscalation`, `capabilities`, `runAsNonRoot`, `seccompProfile`) — but on kubeadm
+  (`allowPrivilegeEscalation`, `capabilities`, `runAsNonRoot`, `seccompProfile`), but on kubeadm
   the PodSecurity admission enforces **nothing** cluster-wide by default, so nothing complains
   until you label the namespace or install Kyverno. Ideal demo material for "here is what a
   policy catches".
@@ -280,6 +280,6 @@ kubectl delete -f envoy-gateway/GW-Example.yml      # remove after the demo
 - [Envoy Gateway — documentation](https://gateway.envoyproxy.io/docs/)
 - [Envoy Gateway — SecurityPolicy (Basic Auth, OIDC, JWT)](https://gateway.envoyproxy.io/docs/tasks/security/)
 - [`../cilium/README.md`](../cilium/README.md) — where the VIP comes from ·
-  [`../cert-manager/README.md`](../cert-manager/README.md) — where the certificate comes from
+  [`../cert-manager/README.md`](../cert-manager/README.md) for where the certificate comes from
   with `SELF_SIGNED=false`, and [`../self-signed/README.md`](../self-signed/README.md) with the
   default `SELF_SIGNED=true`

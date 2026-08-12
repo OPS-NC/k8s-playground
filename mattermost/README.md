@@ -383,7 +383,7 @@ Mattermost:
   ./mattermost/mattermost-up.sh <distro>
   ```
   (Helm 4 also accepts `--force-conflicts`, but that silences *every* conflict, including the
-  ones worth reading.)
+  ones you need to see.)
 - **Node alerts never arrive** → `alertmanagerConfigMatcherStrategy` is still the default
   `OnNamespace`. prometheus-operator then injects a `namespace="monitoring"` matcher into the
   route generated from the CRD, and node alerts (`LabNodeNotReady`, `LabNodeCPUHigh`…) carry **no
