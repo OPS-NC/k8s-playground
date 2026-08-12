@@ -30,7 +30,7 @@ Files in this directory:
 
 ## 📋 Prerequisites
 
-The lightest addon of the lab — no storage, no Gateway, no certificate.
+The lightest addon of the lab: no storage, no Gateway, no certificate.
 
 | Prerequisite | Why | Verify |
 |---|---|---|
@@ -39,7 +39,7 @@ The lightest addon of the lab — no storage, no Gateway, no certificate.
 | Something worth killing | on an empty cluster chaoskube has nothing to prove | `kubectl get deploy -A` |
 
 > ℹ️ The chart creates its own `ServiceAccount` + `ClusterRole` (`pods: list, delete` and
-> `events: create`, cluster-wide). Broad by nature — that **is** the tool's job.
+> `events: create`, cluster-wide). Broad by nature, and that **is** the tool's job.
 
 ## ⚡ Install
 
@@ -163,14 +163,14 @@ exclusions of this lab are not arbitrary:
   `../cloudnative-pg/cluster-demo.yaml`). Note this is the **cluster's** namespace, not the
   operator's: `cnpg-system` stays fair game, since killing the operator interrupts no data path.
 
-Everything else is a target, including `envoy-gateway-system` — since #62 the data plane runs
+Everything else is a target, including `envoy-gateway-system`: since #62 the data plane runs
 2 replicas, so a kill there costs nothing (the controller restarts, the other envoy keeps
 serving).
 
 ### Dry-run is the upstream default
 
 chaoskube ships **dry-run on**: without `--no-dry-run` it logs `would kill …` forever and
-deletes nothing. `values.yaml` therefore carries `no-dry-run: ""` — an empty value, because the
+deletes nothing. `values.yaml` therefore carries `no-dry-run: ""`, an empty value, because the
 chart renders `--<key>` for any key whose value is empty.
 
 Going back to dry-run means **removing that key**, not setting it to `false`: the chart template
@@ -192,8 +192,8 @@ kubectl get events -A --field-selector reason=Killing --sort-by=.lastTimestamp
 ```
 
 Expected on startup: `dryRun=false interval=1h0m0s`, then
-`namespaces="!cnpg-demo,!kube-system,!longhorn-system,!vault"` — chaoskube sorts them, so the
-order will not match `values.yaml` — then a first `terminating pod`: it kills once at startup,
+`namespaces="!cnpg-demo,!kube-system,!longhorn-system,!vault"` (chaoskube sorts them, so the
+order will not match `values.yaml`), then a first `terminating pod`: it kills once at startup,
 then every hour.
 
 ## 🌐 Access
@@ -206,7 +206,7 @@ observed through its logs and the `Killing` Events it writes on its victims.
 | Live log | `kubectl -n chaos-kube logs -f deploy/chaoskube` |
 | Victims | `kubectl get events -A --field-selector reason=Killing --sort-by=.lastTimestamp` |
 
-Pause it without uninstalling — the fastest way to stop the bleeding during a debug session:
+Pause it without uninstalling, the fastest way to stop the bleeding during a debug session:
 
 ```bash
 kubectl -n chaos-kube scale deploy/chaoskube --replicas=0
@@ -215,28 +215,28 @@ kubectl -n chaos-kube scale deploy/chaoskube --replicas=0
 ## ⚠️ Pitfalls
 
 - **Un-excluding `vault` seals it.** It is excluded by default for that reason: Vault survives
-  losing a pod (Raft, 3 replicas), but the restarted pod is sealed and stays `0/1` — no
+  losing a pod (Raft, 3 replicas), but the restarted pod is sealed and stays `0/1`: there is no
   auto-unseal here. Drop `!vault` from the list and within a few hours all three are sealed and
   Vault is down; recovering means re-running `../vault-cluster/vault-up.sh` after every kill.
 - **Excluding a namespace that does not exist is silently fine.** `cnpg-demo` is only there once
   `../cloudnative-pg/` is installed; chaoskube just filters on a name and never complains. So
-  the exclusion can be pre-loaded before the addon exists — which is exactly the case here.
+  the exclusion can be pre-loaded before the addon exists, which is exactly the case here.
 - **Dry-run is the upstream default** — the #1 way to believe chaos is running when nothing is
   being deleted. Check `dryRun=false` in the logs, not the manifest.
 - **A bare pod never comes back.** chaoskube deletes pods, it does not care what owns them.
-  Anything created with a plain `kubectl run` / a `Pod` manifest is gone for good — which is
+  Anything created with a plain `kubectl run` / a `Pod` manifest is gone for good, which is
   precisely the finding, not a bug.
 - **chaoskube can kill itself**: its own namespace is not excluded. The Deployment recreates it,
   but the hourly timer restarts from zero, so a self-kill silently skips a round.
 - **Single control plane**: `kube-system` is excluded for that reason. Do **not** remove that
-  exclusion on this topology (`CONTROL_PLANES=1` in `lab.env`) — there is no second API server
+  exclusion on this topology (`CONTROL_PLANES=1` in `lab.env`): there is no second API server
   to take over.
 - **`minimum-age` is not set**, so a pod that has just started is a valid target, including one
   in the middle of a rollout. Set `minimum-age: "1h"` in `values.yaml` to only ever hit
   workloads that have settled.
 - **The timezone is `Pacific/Noumea`**, matching the lab's `LAB_DOMAIN` (`*.ops.nc`). It only
-  affects log timestamps as long as no `excluded-weekdays` / `excluded-times-of-day` is set —
-  add either of those and the timezone becomes load-bearing.
+  affects log timestamps as long as no `excluded-weekdays` / `excluded-times-of-day` is set;
+  add either of those and the timezone starts to matter.
 
 ## 📚 References
 

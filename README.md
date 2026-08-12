@@ -123,7 +123,7 @@ A `Vagrantfile` is the one unambiguous mark of a lab: it is there **from the clo
 **before** rule 4, so a leftover `_out/` (or a `lab.env` dropped here for a one-off test) can never
 shadow the real lab sitting right above.
 
-Every script prints its resolution before touching anything — one line, worth reading:
+Every script prints its resolution before touching anything, on one line:
 
 ```
     profil kubeadm (Debian 13 + kubeadm) · domaine *.kubeadm.lab.example.io · lab.env absent (défauts)

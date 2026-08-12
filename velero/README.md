@@ -29,7 +29,7 @@ does them in one place — the `velero` bucket of the lab's MinIO.
 
 ### Two costs, two cadences
 
-The distinction above is not academic: it is why there are **two** schedules rather than one.
+That distinction is why there are **two** schedules rather than one.
 
 | Schedule | Cron | What it writes | TTL | Cost per tick |
 |---|---|---|---|---|

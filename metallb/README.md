@@ -6,7 +6,7 @@
 
 > **The missing cloud provider.** Cilium is the only CNI of this lab that hands `type: LoadBalancer`
 > Services a real IP and announces it over ARP. With **Calico**, **flannel** or **`CNI=none`**,
-> nothing does — the Envoy Gateway Service stays at `EXTERNAL-IP <pending>` and no lab UI is
+> nothing does: the Envoy Gateway Service stays at `EXTERNAL-IP <pending>` and no lab UI is
 > reachable. MetalLB in **layer 2** mode fills exactly that hole, on the same range, the same
 > interface and the same nodes as Cilium would.
 
@@ -14,11 +14,11 @@
 
 MetalLB **allocates** an IP from the host-only range `192.168.56.200-230` to every
 `type: LoadBalancer` Service (the `controller` Deployment) and **announces** it over **ARP** from a
-worker node, so the host — and anything routed to it, Tailscale included — can reach it (the
+worker node, so the host (and anything routed to it, Tailscale included) can reach it (the
 `speaker` DaemonSet). Nothing else: **MetalLB is not a CNI**, it needs a working pod network to run.
 
 `metallb-up.sh` reads the **same `lab.env` keys as Cilium** and lays down the same two objects,
-translated into MetalLB's API — so switching CNI changes the CNI, **not** the address the
+translated into MetalLB's API, so switching CNI changes the CNI, **not** the address the
 `*.<LAB_DOMAIN>` wildcard points at.
 
 | `lab.env` key | Cilium object | MetalLB object |
@@ -47,7 +47,7 @@ The **first IP of the range** goes to `main-gateway` in both cases: `192.168.56.
 | `kubectl` + `helm`, `KUBECONFIG` set | the script checks the binaries, then `/readyz` | `helm version` |
 
 `kube-proxy` is present by construction: `KUBE_PROXY_REPLACEMENT=true` implies `CNI=cilium`, which
-rules MetalLB out — so MetalLB always finds a kube-proxy in front of it, on both labs.
+rules MetalLB out, so MetalLB always finds a kube-proxy in front of it, on both labs.
 
 ## ⚡ Install
 
@@ -65,7 +65,7 @@ Chart `metallb/metallb` **`0.16.1`**, overridable per run
 
 > ℹ️ `metallb` is **deliberately excluded from `./install.sh <distro> all`**: on the default
 > `CNI=cilium` it refuses to install, and an unconditional `all` would always stop right there.
-> `platform` installs it when — and only when — the CNI calls for it.
+> `platform` installs it when, and only when, the CNI calls for it.
 
 ## 🧬 Talos vs kubeadm
 
@@ -124,7 +124,7 @@ kubectl get servicel2status -A -o wide           # which node announces which IP
 
 > ⚠️ If step 5 fails with `connection refused` or an `x509` error on `metallb-webhook-service`, you
 > are simply **early**: the controller injects its own certificate into the
-> `ValidatingWebhookConfiguration`, which takes a few seconds after the rollout. Retry — that is
+> `ValidatingWebhookConfiguration`, which takes a few seconds after the rollout. Retry; that is
 > what the script's loop (150 s) does.
 
 ## 🔧 How it works
@@ -147,11 +147,11 @@ Two `--set` flags matter, and both disable the same thing two ways:
 | `frrk8s.enabled` | `false` | Since chart 0.15 the FRR-K8s subchart is **enabled by default**: a full FRR routing daemon on every node, for BGP. This lab announces over L2 only (no peer router on a VirtualBox host-only network) — pure dead weight. |
 | `speaker.frr.enabled` | `false` | The other, deprecated, way to get FRR into the speaker pod. The chart **refuses both at once**, so both are set explicitly rather than trusting which one defaults to `false` in the version of the day. |
 
-Everything else stays at the chart default, `speaker.tolerateMaster=true` included — which runs a
+Everything else stays at the chart default, `speaker.tolerateMaster=true` included, which runs a
 speaker on the control planes too. Harmless: what decides who announces is the `nodeSelectors` of
 the `L2Advertisement`, exactly like the Cilium policy. In `metallb-l2.yml`, `autoAssign: true` on
 the pool means the Gateway asks for no particular address and gets the first free one, and
-`ipAddressPools` names the pool explicitly — without it the advertisement would cover every pool.
+`ipAddressPools` names the pool explicitly; without it the advertisement would cover every pool.
 
 ## ✅ Verify
 
@@ -163,7 +163,7 @@ kubectl -n envoy-gateway-system get svc                 # the Gateway took the F
 kubectl get servicel2status -A -o wide                  # who announces what
 ```
 
-And above all, **the IP must answer** — which no `kubectl get` proves:
+And above all, **the IP must answer**, which no `kubectl get` proves:
 
 ```bash
 GWIP=$(kubectl -n envoy-gateway-system get svc \
@@ -174,7 +174,7 @@ ip neigh show "$GWIP"                                      # ARP resolved = L2 a
 
 > ⚠️ **Never test that IP with `ping`.** No interface really carries the address: the elected
 > speaker only answers **ARP** to attract the traffic, then the node forwards it. ICMP to the VIP
-> therefore gets nothing, while `ping` on a *node* (`.101`) works — a very convincing false
+> therefore gets nothing, while `ping` on a *node* (`.101`) works, a very convincing false
 > negative. The proof of the announcement is the ARP entry resolving to a worker's MAC:
 > ```bash
 > ip neigh flush "$GWIP"; curl -s -o /dev/null --max-time 5 "http://$GWIP/"
@@ -218,18 +218,18 @@ The few seconds of downtime are the re-ARP: expected, not an incident.
 - **Never MetalLB *and* Cilium's L2 announcement.** Two speakers answering ARP for
   `192.168.56.200` make the host's ARP cache flap between two MACs: the entry point works "one time
   in two", and nothing in any log says so. The script refuses on two independent signals (the live
-  `cilium.io` objects, and `CNI` resolving to `cilium`) — the right move is to pick one CNI.
+  `cilium.io` objects, and `CNI` resolving to `cilium`): the right move is to pick one CNI.
 - **`interfaces:` is a list of plain names, not regexes.** Cilium's policy takes `^enp0s8$`; MetalLB
   takes `enp0s8`. Copying the Cilium syntax across matches **no** interface and the announcement is
   dropped **in silence**: pool valid, IP assigned, ARP mute.
 - **`loadBalancerClass` beats any pool.** As long as
   [`../envoy-gateway/Envoy-Proxy.yml`](../envoy-gateway/Envoy-Proxy.yml) pins
-  `loadBalancerClass: io.cilium/l2-announcer`, MetalLB **ignores** the Service — a
+  `loadBalancerClass: io.cilium/l2-announcer`, MetalLB **ignores** the Service, and a
   `loadBalancerClass` means "only this controller may serve it". `platform-up.sh` removes the line
   when `CNI != cilium`; applying that manifest by hand does not.
 - **The `privileged` labels are not cosmetic, and their absence lies to you.** The `controller` is
   not privileged: it starts, allocates, and writes a perfectly normal `EXTERNAL-IP` into the
-  Service. Only the `speaker` is refused — so you get an address that looks assigned and answers
+  Service. Only the `speaker` is refused, so you get an address that looks assigned and answers
   nothing. Always cross-check `get svc` with `get pods`.
 - **`WORKERS=0` leaves nobody to announce.** The `nodeSelectors` keep control planes out on purpose.
   On a lab with no worker, remove them from `metallb-l2.yml`.
@@ -237,7 +237,7 @@ The few seconds of downtime are the re-ARP: expected, not an incident.
   single speaker per address: all the VIP traffic enters through that node, then kube-proxy spreads
   it across the endpoints.
 - **`kube-proxy` in IPVS mode needs `strictARP: true`.** Neither lab uses IPVS, so this does not
-  bite here — but it is the first thing to check if you take this component to another cluster: in
+  bite here, but it is the first thing to check if you take this component to another cluster: in
   IPVS mode without `strictARP`, every node answers ARP for the VIP.
 - **Changing CNI is not a live switch.** Going from Cilium to Calico means a rebuilt cluster
   (`./kubeadm/cluster-reset.sh`, or `vagrant destroy`), not a `helm uninstall`.
@@ -251,7 +251,7 @@ kubectl delete ns metallb-system
 ```
 
 > ⚠️ Every `LoadBalancer` Service goes back to `EXTERNAL-IP <pending>` and every UI becomes
-> unreachable — the Gateway included. The CRDs are removed with the chart, so any leftover
+> unreachable, the Gateway included. The CRDs are removed with the chart, so any leftover
 > `IPAddressPool` disappears with them.
 
 ## 📚 References

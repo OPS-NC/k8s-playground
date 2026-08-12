@@ -260,7 +260,7 @@ kubectl apply -f keycloak/02-keycloak.yaml
 curl -sk https://keycloak.lab.example.io/realms/lab | jq .realm
 ```
 
-Puis l'autre sens — une base vraiment vide :
+Puis l'autre sens, une base vide :
 
 ```bash
 kubectl -n keycloak delete keycloakrealmimport lab

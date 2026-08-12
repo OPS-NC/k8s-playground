@@ -4,7 +4,7 @@
 
 # 🧾 `k8s/` — the CRs **on the Kubernetes side**
 
-> The cluster half of the VSO wiring: the declarative resources the operator watches in order to
+> The cluster half of the VSO wiring: the declarative resources the operator watches to
 > produce Kubernetes `Secret` objects. It is all `kubectl` from here. The server-side counterpart
 > (auth, engines, policies, roles) lives in `../vault/`.
 

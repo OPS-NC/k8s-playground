@@ -19,7 +19,7 @@ rebuild. Pour un lab jetable sur un réseau host-only, ça fait beaucoup de mise
 un certificat que personne, hors de ta machine, ne verra jamais.
 
 Le compromis est le seul qui compte ici : le certificat n'est **pas publiquement trusté**.
-Le navigateur avertit tant que tu n'as pas importé l'AC une fois — voir [🌐 Accès](#-accès).
+Le navigateur avertit tant que tu n'as pas importé l'AC une fois ; voir [🌐 Accès](#-accès).
 
 | | `SELF_SIGNED=true` (cette page) | `SELF_SIGNED=false` ([`cert-manager/`](../cert-manager/LISEZ-MOI.md)) |
 |---|---|---|
@@ -120,7 +120,7 @@ openssl x509 -in tls.crt -noout -text | grep -A1 'Subject Alternative Name'
 ### 4. Le Secret TLS attendu par `main-gateway`
 
 Le nom **doit** être `wildcard-<domaine-en-tirets>-tls` : c'est celui que référence l'écouteur
-`https`. cert-manager remplirait le même Secret — la Gateway n'a rien à savoir du mode choisi.
+`https`. cert-manager remplirait le même Secret, et la Gateway n'a rien à savoir du mode choisi.
 
 ```bash
 cd -   # retour dans k8s-playground
@@ -185,7 +185,7 @@ Le script refabrique la feuille (jamais l'AC) quand :
 - `LAB_DOMAIN` a changé, donc le SAN ne couvre plus le lab.
 
 Réglages surchargeables : `CA_DAYS` (3650), `CERT_DAYS` (825), `RENEW_DAYS` (30). 825 jours
-est le plafond qu'acceptent les navigateurs pour un certificat serveur — ne monte pas
+est le plafond qu'acceptent les navigateurs pour un certificat serveur ; ne monte pas
 `CERT_DAYS` au-delà.
 
 ### Fichiers
@@ -227,10 +227,10 @@ suffit :
 ```
 
 `192.168.56.200` est l'`EXTERNAL-IP` de la Gateway (`LB_POOL_START`). Si tu possèdes une zone
-DNS, un enregistrement `A` wildcard est plus confortable — voir
+DNS, un enregistrement `A` wildcard est plus confortable ; voir
 [`../LISEZ-MOI.md`](../LISEZ-MOI.md#-accès-distant-tailscale--cloudflare).
 
-**2. Faire confiance à l'AC** — une fois, et ça tient pour tous les rebuilds :
+**2. Faire confiance à l'AC**, une fois, et ça tient pour tous les rebuilds :
 
 ```bash
 # Linux (Debian/Ubuntu), magasin système
@@ -253,26 +253,26 @@ navigateur sur chaque UI.
 
 - **Passer de `false` à `true` sur un cluster vivant** laisse cert-manager derrière, et son
   objet `Certificate` continue de réconcilier le Secret. Relancer `platform-up.sh` retire
-  l'annotation de la Gateway, ce qui fait abandonner le `Certificate` à cert-manager — mais
+  l'annotation de la Gateway, ce qui fait abandonner le `Certificate` à cert-manager, mais
   si l'objet survit, supprime-le explicitement, sinon il écrase le Secret auto-signé :
   `kubectl -n envoy-gateway-system delete certificate <wildcard>-tls`.
 - **Passer de `true` à `false`** demande l'inverse : supprimer le Secret auto-signé pour que
   cert-manager en émette un neuf
   (`kubectl -n envoy-gateway-system delete secret <wildcard>-tls`).
 - **Effacer `_out/` jette l'AC.** Une nouvelle AC, c'est un ré-import dans chaque magasin de
-  confiance. `_out/` est gitignoré et n'est jamais sauvegardé — si l'AC compte pour toi, copie
+  confiance. `_out/` est gitignoré et n'est jamais sauvegardé : si l'AC compte pour toi, copie
   `ca.crt` **et** `ca.key` ailleurs avant un nettoyage.
 - **La clé privée de l'AC est un vrai secret.** Qui détient `_out/self-signed/ca.key` peut
   forger un certificat pour **n'importe quel** domaine que ton magasin de confiance
   acceptera, pas seulement ceux du lab. C'est le prix d'importer une AC plutôt qu'un
   certificat isolé : garde le fichier en `600` (le script s'en charge) et ne le promène pas.
 - **Aucun renouvellement dans le cluster.** Rien ne surveille l'expiration : au bout de
-  825 jours — 795 avec la marge de 30 jours — tu relances `selfsigned-up.sh`. Pour un lab
+  825 jours (795 avec la marge de 30 jours), tu relances `selfsigned-up.sh`. Pour un lab
   reconstruit régulièrement, le cas ne se présente jamais.
 - **Un seul niveau de wildcard** : `*.<LAB_DOMAIN>` couvre `argo.<LAB_DOMAIN>`, pas
   `a.b.<LAB_DOMAIN>`. Même contrainte que sur le chemin ACME.
 - **`curl` sans `--cacert` échoue** avec `unable to get local issuer certificate`. C'est le
-  certificat qui fait son travail, pas un bug — passe `--cacert _out/self-signed/ca.crt`, ou
+  certificat qui fait son travail, pas un bug : passe `--cacert _out/self-signed/ca.crt`, ou
   importe l'AC.
 
 ## 📚 Références

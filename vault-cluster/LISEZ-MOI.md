@@ -13,7 +13,7 @@
 
 Un coffre-fort central pour tout ce que le lab ne doit pas stocker en clair : secrets applicatifs
 (KV-v2), mots de passe PostgreSQL rotés automatiquement (moteur `database`), certificats internes
-(moteur `pki`). Les consommateurs ne parlent jamais à Vault directement — c'est le rôle du VSO.
+(moteur `pki`). Les consommateurs ne parlent jamais à Vault directement ; c'est le rôle du VSO.
 
 Ce qui est monté ici :
 
@@ -51,12 +51,12 @@ Via le point d'entrée du dépôt :
 
 Installe le chart, **initialise** Vault, **descelle** les 3 pods et applique l'`HTTPRoute`.
 Idempotent : n'initialise que si Vault ne l'est pas, ne descelle que les pods réellement
-scellés — c'est donc aussi **la commande à relancer après un reboot**, qui ramène toujours les
+scellés, c'est donc aussi **la commande à relancer après un reboot**, qui ramène toujours les
 pods scellés (§🔐). `VAULT_CHART_VERSION=…` surcharge la version du chart.
 
 > 🔐 **Les clés de descellement et le token root atterrissent dans `_out/vault-init.json`**
 > (mode `0600`, et `_out/` est gitignoré). Le script ne les affiche jamais. Ce fichier est le
-> **seul** exemplaire : le perdre rend Vault définitivement inaccessible — sauvegarde-le hors du
+> **seul** exemplaire : le perdre rend Vault définitivement inaccessible : sauvegarde-le hors du
 > dépôt. Cf. §🔐 ci-dessous.
 
 <details>
@@ -159,7 +159,7 @@ echo "UI : https://vault.${LAB_DOMAIN}  (token : \$ROOT)"
 
 ## 🔐 Initialiser + desceller
 
-`vault-up.sh` l'a déjà fait — les commandes ci-dessous sont l'équivalent manuel, utile pour
+`vault-up.sh` l'a déjà fait ; les commandes ci-dessous sont l'équivalent manuel, utile pour
 comprendre ou pour rattraper à la main. 5 clés de descellement, **seuil de 3**.
 
 > ⚠️ **`vault-1` et `vault-2` ne se descellent pas tout de suite.** Avec le Raft intégré ils
@@ -189,11 +189,11 @@ jq -r .root_token vault-init.json
 ```
 
 > ⚠️ **`vault-init.json` contient les 5 clés de descellement ET le root token.** Ne jamais le
-> committer — `vault-up.sh` l'écrit dans `_out/vault-init.json` justement parce que `_out/` est
+> committer : `vault-up.sh` l'écrit dans `_out/vault-init.json` justement parce que `_out/` est
 > gitignoré. Chaque **redémarrage de pod** (upgrade du chart, node down, reboot du node / `vagrant halt`) le fait
 > revenir **scellé** : relancer `./vault-cluster/vault-up.sh` (ou desceller à la main avec
 > 3 des 5 clés). Un vrai déploiement
-> utiliserait un **auto-unseal** (Transit d'un autre Vault, ou KMS cloud) — hors scope du lab.
+> utiliserait un **auto-unseal** (Transit d'un autre Vault, ou KMS cloud), hors scope du lab.
 
 L'UI et l'API sont exposées par l'étape `[4/4]` du script. Pour réappliquer cette route seule :
 
@@ -244,7 +244,7 @@ Le `HTTPRoute` pointe le service **`vault-active`** (le leader uniquement) : pas
 `main-gateway` (annotation `cert-manager.io/cluster-issuer`, cf.
 `../envoy-gateway/Envoy-Proxy.yml`). Avec le défaut `LAB_ACME_ISSUER=staging`, il n'est **pas
 publiquement reconnu** : avertissement navigateur attendu, ou `curl -k`. Mets
-`LAB_ACME_ISSUER=prod` pour un cert trusté — attention au plafond de **5 certificats/semaine**.
+`LAB_ACME_ISSUER=prod` pour un cert trusté, en surveillant le plafond de **5 certificats/semaine**.
 
 > ⚠️ **L'UI n'est accessible que si Vault est descellé.** `vault-active` n'a aucun endpoint tant
 > qu'aucun leader n'est élu : la route répond alors **503**. Après un reboot du cluster, il faut
@@ -253,22 +253,22 @@ publiquement reconnu** : avertissement navigateur attendu, ou `curl -k`. Mets
 ## ⚠️ Pièges
 
 - **`longhorn` (3 réplicas) sous Raft = 9 copies pour 3 nœuds logiques.** `values.yaml:26` utilise
-  la StorageClass `longhorn`, qui réplique **3× au niveau bloc** — alors que Vault Raft réplique
+  la StorageClass `longhorn`, qui réplique **3× au niveau bloc**, alors que Vault Raft réplique
   **déjà 3× au niveau applicatif**. C'est exactement le cas d'usage que
   `../longhorn/longhorn-r1-storageclass.yaml` dit d'éviter (« réplication déjà faite au niveau
   applicatif »), et que CloudNativePG traite correctement avec `longhorn-r1`. Sur le disque OS
   partagé (~20 Go/node) ça alimente les `ReplicaSchedulingFailure`. Pour corriger : passer
   `server.dataStorage.storageClass` à `longhorn-r1`. Attention, **la StorageClass d'un PVC est
-  immuable** : il faut supprimer les 3 PVC `data-vault-*`, donc **réinitialiser Vault** — à faire
+  immuable** : il faut supprimer les 3 PVC `data-vault-*`, donc **réinitialiser Vault** ; à faire
   avant de mettre quoi que ce soit dedans.
 - **Descellement manuel, à chaque reboot.** Pas d'auto-unseal dans ce lab (cf. §🔐). Un pod qui
   redémarre est un pod inutilisable jusqu'à ce que 3 clés lui soient présentées.
 - **[`../chaos-kube/`](../chaos-kube/LISEZ-MOI.md) exclut ce namespace, et doit continuer.**
   chaoskube supprime un pod au hasard toutes les heures ; le Raft survit à la perte, mais le pod
   revient **scellé**. Retire `vault` de l'exclusion et en quelques heures les 3 sont scellés et
-  Vault tombe — s'en sortir demande un `vault-up.sh` après chaque kill.
+  Vault tombe ; s'en sortir demande un `vault-up.sh` après chaque kill.
 - **Mettre `VAULT_ADDR` / `VAULT_TOKEN` / `VAULT_UNSEAL_KEY_*` dans `lab.env` ne fait RIEN.**
-  Aucun script du dépôt ne lit ces clés depuis `lab.env` — le seul champ pioché dans ce fichier est
+  Aucun script du dépôt ne lit ces clés depuis `lab.env` ; le seul champ pioché dans ce fichier est
   `CLOUDFLARE_API_TOKEN`, par `grep` explicite dans `../platform-up.sh` (ligne 30). Les scripts de
   `../vault-secret-operator/vault/` lisent uniquement l'**environnement**. Pour vraiment charger
   `lab.env` dans ton shell :
@@ -279,7 +279,7 @@ publiquement reconnu** : avertissement navigateur attendu, ou `curl -k`. Mets
   `lab.env` est gitignoré, mais y stocker des clés de descellement le rend aussi sensible que
   `vault-init.json` : même précaution.
 - **Les données ne survivent pas à une purge des PVC.** Elles survivent aux reboots (partition
-  Longhorn), mais un `helm uninstall` suivi d'un `kubectl delete pvc` détruit le Raft — donc tout
+  Longhorn), mais un `helm uninstall` suivi d'un `kubectl delete pvc` détruit le Raft, donc tout
   le contenu du coffre, y compris ce que le VSO référence.
 - **`vault status` renvoie « standby » sur 2 pods sur 3** : c'est le fonctionnement normal du HA
   Raft (un seul leader). Les commandes d'écriture doivent viser `vault-active`, pas `vault-0`.
