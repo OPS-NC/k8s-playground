@@ -12,8 +12,8 @@
 # Kyverno. One single security dashboard for the whole lab.
 #
 # "Lab" choices: we limit the concurrency of the scan jobs (each job is a pod that pulls the
-# image + the CVE database) so as not to saturate modest nodes, and we cut the noise (only
-# fixable HIGH/CRITICAL CVEs).
+# image) so as not to saturate modest nodes, and we cut the noise (only fixable HIGH/CRITICAL
+# CVEs).
 
 operator:
   # A single scan job at a time (default 10): no parallelism, the scans are serialised →
@@ -23,6 +23,27 @@ operator:
   # is re-scanned roughly every 30 min (in waves, one scan at a time), then the operator sits
   # idle in between — so NO constant scanning.
   scannerReportTTL: "30m"
+
+  # ⚠️ THE key is `operator.builtInTrivyServer` — NOT `trivy.builtInTrivyServer`, which does
+  # not exist in this chart: Helm accepts `--set trivy.builtInTrivyServer=true` without a word,
+  # creates an unused key and changes NOTHING. The templates read this one
+  # (`trivy-server/statefulset.yaml`, `configmaps/trivy.yaml`).
+  #
+  # Why it is ON by default here: Standalone mode is BROKEN for multi-container workloads.
+  # The operator creates one `trivy` container PER container of the scanned workload inside the
+  # SAME scan pod, and every one of them mounts the same `tmp` emptyDir on /tmp — the Trivy
+  # cache directory. They start simultaneously and fight over a SINGLE cache lock:
+  #     ERROR  Failed to acquire cache or database lock
+  #     FATAL  unable to initialize fs cache: cache may be in use by another process: timeout
+  # The first one wins, all the others die. A workload with a sidecar therefore gets a report
+  # for ONE of its containers — or none — and the scan pod sits in `1/2 Error`. Nothing looks
+  # broken: the reports exist, they are just INCOMPLETE, and a "0 CRITICAL" then means nothing.
+  # `scanJobsConcurrentLimit: 1` does NOT protect against this: it serialises the JOBS, not the
+  # containers inside a job.
+  # In ClientServer mode the CVE database lives in the server (a StatefulSet, see `trivy:`
+  # below) and the scan jobs only send it an image reference: no local cache, no lock to fight
+  # over, and the database is downloaded ONCE instead of once per job.
+  builtInTrivyServer: true
 
   # ⚠️ VALUES DRIVEN BY THE DISTRIBUTION PROFILE.
   # `trivy-operator-up.sh` overrides these two keys with `TRIVY_NODE_COLLECTOR`
@@ -44,14 +65,37 @@ operator:
   infraAssessmentScannerEnabled: true
   clusterComplianceEnabled: true
 
+nodeCollector:
+  # One collector pod per node, each PINNED to its node by a nodeSelector — so it has to
+  # tolerate that node's taints. kubeadm taints the control plane
+  # `node-role.kubernetes.io/control-plane:NoSchedule` by default: WITHOUT this toleration the
+  # CP's collector stays `Pending` forever ("1 node(s) had untolerated taint(s)") and the
+  # operator recreates it in a loop with a new suffix every time — so it reads as a pod that
+  # keeps appearing and disappearing rather than one that is stuck, and the control plane is
+  # simply never audited.
+  # Deliberately narrow: if you taint other nodes, add their key here, or tolerate everything
+  # with a single `- operator: Exists`.
+  tolerations:
+    - key: node-role.kubernetes.io/control-plane
+      operator: Exists
+      effect: NoSchedule
+
 trivy:
-  # Standalone mode: each job embeds its own scan (simple). For a large cluster, prefer
-  # `builtInTrivyServer: true` (a shared trivy server keeps the CVE database cached).
+  # FALLBACK value: only read when `operator.builtInTrivyServer` is false (see above). With the
+  # built-in server on, the chart forces `mode: ClientServer` + `serverURL` on its own — leaving
+  # `Standalone` here means turning the server off degrades back to a working (if lock-prone)
+  # setup instead of failing on a missing serverURL.
   mode: Standalone
   # Only show CVEs for which a fix exists (cuts the noise during training).
   ignoreUnfixed: true
   # We focus on what matters for a demo.
   severity: "HIGH,CRITICAL"
+  # PVC of the built-in server (5Gi): the shared CVE database. It is reconstructible, so ONE
+  # replica is plenty — without this key the PVC lands on the DEFAULT StorageClass (`longhorn`,
+  # 3 replicas): three copies of a cache.
+  # No Longhorn in your lab? `storageClassEnabled: false` falls back to an emptyDir and drops
+  # the dependency; the database is then re-downloaded every time the server pod restarts.
+  storageClassName: longhorn-r1
 
 # Prometheus ServiceMonitor: DISABLED until kube-prometheus-stack is installed (otherwise the
 # ServiceMonitor CRD does not exist → the helm apply fails). Switch it to true afterwards.
