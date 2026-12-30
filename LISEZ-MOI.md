@@ -407,7 +407,7 @@ lever toute ambiguïté, mais il est optionnel dans les deux dispositions.
 | Dossier | Rôle | Commande | Prérequis |
 |---|---|---|---|
 | [`kyverno/`](kyverno/LISEZ-MOI.md) | moteur de politiques + Policy Reporter (UI), politiques pédagogiques en Audit | `./install.sh <distro> kyverno` | `main-gateway` |
-| [`trivy-operator/`](trivy-operator/LISEZ-MOI.md) | scanner continu (CVE, config, secrets, RBAC) | `./install.sh <distro> trivy` | `kyverno` (UI partagée) |
+| [`trivy-operator/`](trivy-operator/LISEZ-MOI.md) | scanner continu (CVE, config, secrets, RBAC) | `./install.sh <distro> trivy` | `kyverno` (UI partagée), SC `longhorn-r1` (PVC du serveur de CVE) |
 
 ### 🧪 Démos
 

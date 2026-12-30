@@ -397,7 +397,7 @@ unambiguous, but it is optional in both layouts.
 | Directory | Purpose | Command | Prerequisites |
 |---|---|---|---|
 | [`kyverno/`](kyverno/README.md) | policy engine + Policy Reporter (UI), teaching policies in Audit | `./install.sh <distro> kyverno` | `main-gateway` |
-| [`trivy-operator/`](trivy-operator/README.md) | continuous scanner (CVEs, config, secrets, RBAC) | `./install.sh <distro> trivy` | `kyverno` (shared UI) |
+| [`trivy-operator/`](trivy-operator/README.md) | continuous scanner (CVEs, config, secrets, RBAC) | `./install.sh <distro> trivy` | `kyverno` (shared UI), SC `longhorn-r1` (CVE server PVC) |
 
 ### 🧪 Demos
 
