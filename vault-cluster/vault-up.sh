@@ -28,7 +28,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 k8s_init "$@"
 
 # --- Pinned versions (overridable through an environment variable) -----------
-VAULT_CHART_VERSION="${VAULT_CHART_VERSION:-0.34.0}"
+VAULT_CHART_VERSION="${VAULT_CHART_VERSION:-0.35.0}"
 NS="${NS:-vault}"
 REPLICAS=3                       # aligned with values.yaml (server.ha.replicas)
 INIT_FILE="${INIT_FILE:-${LAB_DIR}/_out/vault-init.json}"

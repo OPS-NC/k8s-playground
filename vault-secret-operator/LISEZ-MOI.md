@@ -85,14 +85,14 @@ export VAULT_ADDR=https://vault.lab.example.io
 export VAULT_TOKEN=<root-token>                                  # cf. ../vault-cluster/LISEZ-MOI.md
 ./vault-secret-operator/vault/lab-kv.sh
 
-# 2. L'opérateur (chart épinglé en 1.5.0)
+# 2. L'opérateur (chart épinglé en 2.0.0)
 ./install.sh <distro> vso                # ou ./vault-secret-operator/vso-up.sh <distro>
 
 # 3. Les CR côté cluster                                            -> voir k8s/LISEZ-MOI.md
 kubectl apply -f vault-secret-operator/k8s/nginx-test-vault/nginx-test-vault.yaml
 ```
 
-Chart **1.5.0** = app version **1.5.0**.
+Chart **2.0.0** = app version **2.0.0**.
 
 > ℹ️ **`vso-up.sh` pose l'étape 2 et rien d'autre**, volontairement. L'étape 1 exige un
 > `VAULT_TOKEN` d'admin — un secret qui n'a rien à faire dans un script que `install.sh all`
@@ -107,7 +107,7 @@ Chart **1.5.0** = app version **1.5.0**.
 helm repo add hashicorp https://helm.releases.hashicorp.com && helm repo update
 helm upgrade --install vault-secrets-operator hashicorp/vault-secrets-operator \
   --namespace vault-secrets-operator --create-namespace \
-  --version 1.5.0 \
+  --version 2.0.0 \
   -f vault-secret-operator/values.yaml
 kubectl -n vault-secrets-operator rollout status deploy/vault-secrets-operator-controller-manager
 ```
@@ -161,7 +161,7 @@ vault secrets list ; vault auth list ; vault policy list
 helm repo add hashicorp https://helm.releases.hashicorp.com && helm repo update hashicorp
 helm upgrade --install vault-secrets-operator hashicorp/vault-secrets-operator \
   -n vault-secrets-operator --create-namespace \
-  --version 1.5.0 --values vault-secret-operator/values.yaml
+  --version 2.0.0 --values vault-secret-operator/values.yaml
 kubectl -n vault-secrets-operator rollout status deploy/vault-secrets-operator-controller-manager --timeout=180s
 kubectl get crd | grep secrets.hashicorp.com
 ```
@@ -336,7 +336,6 @@ Ce que le script écrit dans Vault : `vault/LISEZ-MOI.md`. Les objets K8s : `k8s
 | `VaultDynamicSecret` | Creds **éphémères** (DB, cloud…) + renouvellement de lease ; aussi les **static roles** | `k8s/20-dynamic-db.yaml` |
 | `VaultPKISecret` | Émet et **renouvelle** un certificat TLS (moteur `pki`) | `k8s/30-pki-tls.yaml` |
 | `SecretTransformation` | **Templating** : reformate les données avant écriture du `Secret` | `k8s/40-secrettransformation.yaml` |
-| `HCPAuth` / `HCPVaultSecretsApp` | Variante **HCP Vault Secrets** (SaaS) — hors lab | — |
 
 - **Moindre privilège par policy** : une policy = un usage (kv / db / pki), scopée au chemin exact.
   Aucun wildcard de mount. Cf. `vault/policies/`.
@@ -354,13 +353,13 @@ Ce que le script écrit dans Vault : `vault/LISEZ-MOI.md`. Les objets K8s : `k8s
 ## ⚠️ Pièges
 
 - **`storageEncryption.role` est au mauvais niveau dans `values.yaml` (ligne 55).** Il y est frère
-  de `method`/`mount`/`transitMount`/`keyName`, alors que le chart `vault-secrets-operator` 1.5.0
+  de `method`/`mount`/`transitMount`/`keyName`, alors que le chart `vault-secrets-operator` 2.0.0
   l'attend sous `controller.manager.clientCache.storageEncryption.**kubernetes**.role`. Tel quel, la
   valeur est **ignorée** en silence et le role vaut `""`. Sans conséquence aujourd'hui
   (`storageEncryption.enabled: false`), mais bloquant dès qu'on active le cache chiffré : à corriger
   **avant** de passer en `direct-encrypted`.
   ```bash
-  helm show values hashicorp/vault-secrets-operator --version 1.5.0   # la structure de référence
+  helm show values hashicorp/vault-secrets-operator --version 2.0.0   # la structure de référence
   ```
 - **Login refusé (`permission denied` / `403`)** : le SA ou le namespace du pod ne correspond pas au
   role Vault (`bound_service_account_*`), ou l'audience ne matche pas

@@ -195,7 +195,7 @@ enabled **one by one** — never a dead target:
 | `kubeControllerManager` | **on**, `:10257` HTTPS | `kubeadm/templates/kubeadm-init.yaml.tpl` sets `bind-address: 0.0.0.0` on it. `insecureSkipVerify: true`: the serving cert is signed by the cluster CA but carries no DNS name for the Service. |
 | `kubeScheduler` | **on**, `:10259` HTTPS | same thing. |
 | `kubeEtcd` | **off** | etcd *is* a stacked static pod and *does* expose `:2381`, but kubeadm generates its manifest with `--listen-metrics-urls=http://127.0.0.1:2381` — **loopback only**, it serves the pod's liveness probe. To open it for real: add `listen-metrics-urls: http://0.0.0.0:2381` to `etcd.local.extraArgs` in `kubeadm/templates/kubeadm-init.yaml.tpl`, then flip `kubeEtcd.enabled: true` with `service.port: 2381` and `serviceMonitor.scheme: http`. |
-| `kubeProxy` | **off** | there is **no kube-proxy**, on either lab: `KUBE_PROXY_REPLACEMENT=true` (the `lab.env` default of both) runs `kubeadm init --skip-phases=addon/kube-proxy` on kubeadm, and sets `cluster.proxy.disabled: true` in the machine config on Talos. Cilium handles Services in eBPF, and the equivalent metrics come from Cilium. |
+| `kubeProxy` | **off** | there is **no kube-proxy**, on either lab: `KUBE_PROXY_REPLACEMENT=true` (the `lab.env` default of both) runs `kubeadm init --skip-phases=addon/kube-proxy` on kubeadm, and sets `KubeProxyConfig enabled: false` in the machine config on Talos. Cilium handles Services in eBPF, and the equivalent metrics come from Cilium. |
 
 Both static pods carry the `component: kube-controller-manager` / `component: kube-scheduler`
 labels that the chart's headless Service selects on: nothing else to wire up.

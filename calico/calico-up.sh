@@ -91,7 +91,7 @@ fi
 if ! kubectl -n kube-system get daemonset/kube-proxy >/dev/null 2>&1; then
   fail "no kube-proxy DaemonSet in kube-system: this cluster runs without kube-proxy
         (KUBE_PROXY_REPLACEMENT=true — on kubeadm \`kubeadm init --skip-phases=addon/kube-proxy\`,
-        on Talos \`cluster.proxy.disabled: true\`). Calico cannot replace it — rebuild the
+        on Talos \`KubeProxyConfig enabled: false\`). Calico cannot replace it — rebuild the
         cluster with KUBE_PROXY_REPLACEMENT=false."
 fi
 

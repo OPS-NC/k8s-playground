@@ -35,7 +35,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 k8s_init "$@"
 
 # --- Pinned version (overridable through an environment variable) ------------
-VSO_VERSION="${VSO_VERSION:-1.5.0}"        # app 1.5.0
+VSO_VERSION="${VSO_VERSION:-2.0.0}"        # app 2.0.0
 NS="${NS:-vault-secrets-operator}"
 
 need kubectl helm

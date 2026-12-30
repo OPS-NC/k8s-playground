@@ -66,13 +66,13 @@ pods scellés (§🔐). `VAULT_CHART_VERSION=…` surcharge la version du chart.
 helm repo add hashicorp https://helm.releases.hashicorp.com && helm repo update
 helm upgrade --install vault hashicorp/vault \
   --namespace vault --create-namespace \
-  --version 0.34.0 \
+  --version 0.35.0 \
   --values vault-cluster/values.yaml
 ```
 
 </details>
 
-Chart **0.34.0** → image **`hashicorp/vault:2.0.3`** (versions épinglées, cf. l'en-tête de
+Chart **0.35.0** → image **`hashicorp/vault:2.2.2`** (versions épinglées, cf. l'en-tête de
 `values.yaml`).
 
 Les 3 pods démarrent puis restent **`0/1 Running` et SCELLÉS** : normal, la readiness probe
@@ -110,7 +110,7 @@ kubectl get sc longhorn      # 3 PVC Raft : sans elle les pods restent Pending
 ```bash
 helm repo add hashicorp https://helm.releases.hashicorp.com && helm repo update hashicorp
 helm upgrade --install vault hashicorp/vault -n vault --create-namespace \
-  --version 0.34.0 \
+  --version 0.35.0 \
   --values vault-cluster/values.yaml
 kubectl -n vault get pods -w        # les 3 pods montent, NOT READY : ils sont SCELLÉS
 ```

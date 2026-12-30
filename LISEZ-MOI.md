@@ -196,8 +196,8 @@ d'installation ne testent jamais la distribution par des `if` éparpillés, ils 
 | **PodSecurity (niveau cluster)** | `baseline` **imposé** → un pod privilégié exige un namespace étiqueté `privileged`, sinon il échoue **en silence** | aucun niveau imposé → les mêmes étiquettes ne débloquent rien, elles documentent l'intention | `PODSECURITY_DEFAULT` |
 | **Système de fichiers** | immuable : `/` et `/usr` en lecture seule, seul `/var` est inscriptible | ordinaire, tout est inscriptible | — |
 | **local-path-provisioner** | `/var/local-path-provisioner` | `/opt/local-path-provisioner` (chemin amont) | `LOCAL_PATH_DIR` |
-| **Prérequis iSCSI (Longhorn)** | une **extension** (`iscsi-tools`) intégrée à l'image d'installation (impossible à corriger à chaud) + montage kubelet `rshared` via `talosctl patch mc` | un **paquet** (`open-iscsi`) installé par `provision.sh` ; `/var/lib/longhorn` est un dossier ordinaire | `LONGHORN_PREP_REQUIRED` |
-| **kube-proxy** | **optionnel** — `cluster.proxy.disabled: true` dans la config machine | **optionnel** — `kubeadm init --skip-phases=addon/kube-proxy` | `KUBE_PROXY_REPLACEABLE` |
+| **Prérequis iSCSI (Longhorn)** | une **extension** (`iscsi-tools`) intégrée à l'image d'installation (impossible à corriger à chaud) + un volume utilisateur `longhorn` via `talosctl patch mc` | un **paquet** (`open-iscsi`) installé par `provision.sh` ; `/var/lib/longhorn` est un dossier ordinaire | `LONGHORN_PREP_REQUIRED`, `LONGHORN_DATA_PATH` |
+| **kube-proxy** | **optionnel** — `KubeProxyConfig enabled: false` dans la config machine | **optionnel** — `kubeadm init --skip-phases=addon/kube-proxy` | `KUBE_PROXY_REPLACEABLE` |
 | **Cilium — IPAM** | `ipam.mode=kubernetes` (les podCIDR viennent du kube-controller-manager) | `ipam.mode=cluster-pool` (l'opérateur Cilium découpe le CIDR des pods) | `CILIUM_IPAM_MODE` |
 | **Cilium — valeurs OS** | `cgroup.autoMount=false` + `cgroup.hostRoot` + capacités explicites (**obligatoire**) | rien : les défauts du chart sont les bons, les forcer serait **nuisible** | `cilium_specific_sets()` |
 | **Calico** | `flexVolumePath: None` et CSI `None` **obligatoires** (`/usr` en lecture seule) | mêmes réglages, mais purement pour alléger | (manifeste partagé) |
@@ -309,23 +309,23 @@ d'environnement.
 
 | Composant | Chart / image | Version | Où | Variable |
 |---|---|---|---|---|
-| Cilium | `cilium/cilium` | `1.20.0` | `cilium/cilium-up.sh` | `CILIUM_VERSION` |
+| Cilium | `cilium/cilium` | `1.20.6` | `cilium/cilium-up.sh` | `CILIUM_VERSION` |
 | Calico | `projectcalico/tigera-operator` | `v3.32.1` | `calico/calico-up.sh` | `CALICO_VERSION` |
 | MetalLB | `metallb/metallb` | `0.16.1` | `metallb/metallb-up.sh` | `METALLB_VERSION` |
-| Envoy Gateway | `oci://docker.io/envoyproxy/gateway-helm` | `1.8.3` | `platform-up.sh` | `ENVOY_GW_VERSION` |
+| Envoy Gateway | `oci://docker.io/envoyproxy/gateway-helm` | `1.10.1` | `platform-up.sh` | `ENVOY_GW_VERSION` |
 | cert-manager | `jetstack/cert-manager` | `v1.21.1` | `platform-up.sh` | `CERT_MANAGER_VERSION` |
-| metrics-server | image `registry.k8s.io/…` | `v0.9.0` | `metric-server.yaml` | — |
-| Longhorn | `longhorn/longhorn` | `1.12.0` | `longhorn/longhorn-up.sh` | `LONGHORN_VERSION` |
+| metrics-server | image `registry.k8s.io/…` | `v0.9.2` | `metric-server.yaml` | — |
+| Longhorn | `longhorn/longhorn` | `1.13.1` | `longhorn/longhorn-up.sh` | `LONGHORN_VERSION` |
 | Velero | `vmware-tanzu/velero` | `12.1.0` (app v1.18.1) | `velero/velero-up.sh` | `VELERO_VERSION` |
 | velero-plugin-for-aws | image `velero/velero-plugin-for-aws` | `v1.14.2` | `velero/velero-up.sh` | `VELERO_AWS_PLUGIN_VERSION` |
 | Velero UI | `otwld/velero-ui` | `0.15.0` (app 0.10.2) | `velero/velero-up.sh` | `VELERO_UI_VERSION` |
 | local-path-provisioner | image `rancher/…` | `v0.0.36` | `local-path-storage/local-path-storage.yaml` | — |
-| CloudNativePG | `cnpg/cloudnative-pg` | `0.29.0` (app 1.30.0) | `cloudnative-pg/cloudnative-pg-up.sh` | `CNPG_VERSION` |
-| Keycloak | `keycloak-k8s-resources` (opérateur **et** serveur) | `26.7.0` | `keycloak/keycloak-up.sh` | `KEYCLOAK_VERSION` |
-| Dex | `dex/dex` | `0.24.1` (app v2.44.0) | `dex/dex-up.sh` | `DEX_VERSION` |
+| CloudNativePG | `cnpg/cloudnative-pg` | `0.30.0` (app 1.31.0) | `cloudnative-pg/cloudnative-pg-up.sh` | `CNPG_VERSION` |
+| Keycloak | `keycloak-k8s-resources` (opérateur **et** serveur) | `26.8.4` | `keycloak/keycloak-up.sh` | `KEYCLOAK_VERSION` |
+| Dex | `dex/dex` | `0.26.0` (app v2.46.0) | `dex/dex-up.sh` | `DEX_VERSION` |
 | kubelogin | binaire hôte `kubectl oidc-login` | `v1.36.3` (référence) | `dex/LISEZ-MOI.md` | — |
-| Vault | `hashicorp/vault` | `0.34.0` | `vault-cluster/vault-up.sh` | `VAULT_CHART_VERSION` |
-| Vault Secrets Operator | `hashicorp/vault-secrets-operator` | `1.5.0` | `vault-secret-operator/vso-up.sh` | `VSO_VERSION` |
+| Vault | `hashicorp/vault` | `0.35.0` | `vault-cluster/vault-up.sh` | `VAULT_CHART_VERSION` |
+| Vault Secrets Operator | `hashicorp/vault-secrets-operator` | `2.0.0` | `vault-secret-operator/vso-up.sh` | `VSO_VERSION` |
 | kube-prometheus-stack | `prometheus-community/…` | `88.0.1` (op. v0.93.0) | `observability/observability-up.sh` | `KPS_VERSION` |
 | Loki | `grafana/loki` | `7.2.0` (app 3.6.11) | idem | `LOKI_VERSION` |
 | Alloy | `grafana/alloy` | `1.11.0` (app v1.18.0) | idem | `ALLOY_VERSION` |
@@ -334,7 +334,7 @@ d'environnement.
 | Kyverno | `kyverno/kyverno` | `3.8.2` (app v1.18.2) | `kyverno/kyverno-up.sh` | `KYVERNO_VERSION` |
 | Policy Reporter | `policy-reporter/policy-reporter` | `3.9.1` | `kyverno/`, `trivy-operator/` | `POLICY_REPORTER_VERSION` |
 | Trivy Operator | `aqua/trivy-operator` | `0.34.0` (app 0.32.0) | `trivy-operator/…-up.sh` | `TRIVY_OPERATOR_VERSION` |
-| Argo CD | `argo/argo-cd` | `10.2.2` (app v3.4.6) | `argocd/argocd-up.sh` | `ARGOCD_VERSION` |
+| Argo CD | `argo/argo-cd` | `10.21.2` (app v3.6.7) | `argocd/argocd-up.sh` | `ARGOCD_VERSION` |
 | chaoskube | `chaoskube/chaoskube` | `0.6.0` (app 0.39.0) | `chaos-kube/chaoskube-up.sh` | `CHAOSKUBE_VERSION` |
 | flannel | `flannel/flannel` | non épinglée (dernière : `v0.28.8`) | `platform-up.sh` | `FLANNEL_VERSION` |
 

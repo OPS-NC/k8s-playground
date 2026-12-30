@@ -59,7 +59,7 @@ kubectl apply -f longhorn/longhorn-r1-storageclass.yaml   # si pas déjà fait
 ./cloudnative-pg/cloudnative-pg-up.sh <distro>
 ```
 
-Version épinglée dans le script : chart **`cnpg/cloudnative-pg` 0.29.0** (app **v1.30.0**),
+Version épinglée dans le script : chart **`cnpg/cloudnative-pg` 0.30.0** (app **v1.31.0**),
 surchargeable par `CNPG_VERSION=…`. Idempotent (`helm upgrade --install` + `kubectl apply`).
 
 ## 🧬 Talos vs kubeadm
@@ -93,7 +93,7 @@ kubectl get sc longhorn-r1     # sinon : ./install.sh <distro> longhorn
 ```bash
 helm repo add cnpg https://cloudnative-pg.github.io/charts && helm repo update cnpg
 helm upgrade --install cnpg cnpg/cloudnative-pg -n cnpg-system --create-namespace \
-  --version 0.29.0 \
+  --version 0.30.0 \
   --values cloudnative-pg/values.yaml
 kubectl -n cnpg-system rollout status deploy/cnpg-cloudnative-pg --timeout=180s
 kubectl get crd | grep postgresql.cnpg.io

@@ -68,7 +68,7 @@ Via le point d'entrée du dépôt :
 ./keycloak/keycloak-up.sh <distro>
 ```
 
-Keycloak **`26.7.0`** (opérateur **et** serveur : les manifestes de l'opérateur portent l'image
+Keycloak **`26.8.4`** (opérateur **et** serveur : les manifestes de l'opérateur portent l'image
 du serveur), épinglé dans le script via `KEYCLOAK_VERSION` (surchargeable). Idempotent
 (`kubectl apply` partout ; le mot de passe de démo n'est généré que si son Secret manque).
 
@@ -76,7 +76,7 @@ du serveur), épinglé dans le script via `KEYCLOAK_VERSION` (surchargeable). Id
 <summary>Équivalent manuel</summary>
 
 ```bash
-V=26.7.0
+V=26.8.4
 B=https://raw.githubusercontent.com/keycloak/keycloak-k8s-resources/$V/kubernetes
 kubectl create namespace keycloak
 kubectl apply -f keycloak/01-postgres.yaml
@@ -141,7 +141,7 @@ passer par l'opérateur plutôt que d'écrire un Deployment `postgres:17` à la 
 ### 2. L'opérateur Keycloak
 
 ```bash
-V=26.7.0
+V=26.8.4
 B=https://raw.githubusercontent.com/keycloak/keycloak-k8s-resources/$V/kubernetes
 for c in keycloaks keycloakrealmimports keycloakoidcclients keycloaksamlclients; do
   kubectl apply --server-side -f "$B/$c.k8s.keycloak.org-v1.yml"

@@ -51,7 +51,7 @@ Through the repository entry point:
 ./argocd/argocd-up.sh <distro>
 ```
 
-Chart `argo/argo-cd` **`10.2.2`** (app **v3.4.6**), pinned in the script via `ARGOCD_VERSION`
+Chart `argo/argo-cd` **`10.21.2`** (app **v3.6.7**), pinned in the script via `ARGOCD_VERSION`
 (can be overridden). Idempotent (`helm upgrade --install` + `kubectl apply`).
 
 <details>
@@ -62,7 +62,7 @@ helm repo add argo https://argoproj.github.io/argo-helm && helm repo update
 # --version: keep the one from the script (ARGOCD_VERSION)
 helm upgrade --install argocd argo/argo-cd \
   --namespace argocd --create-namespace \
-  --version 10.2.2 \
+  --version 10.21.2 \
   --values argocd/values.yaml
 kubectl -n argocd rollout status deploy/argocd-server
 kubectl apply -f argocd/httproute.yaml
@@ -94,7 +94,7 @@ than editing the versioned one.
 helm repo add argo https://argoproj.github.io/argo-helm && helm repo update argo
 sed "s/lab\.example\.io/${LAB_DOMAIN}/g" argocd/values.yaml > /tmp/argocd-values.yaml
 helm upgrade --install argocd argo/argo-cd -n argocd --create-namespace \
-  --version 10.2.2 --values /tmp/argocd-values.yaml
+  --version 10.21.2 --values /tmp/argocd-values.yaml
 kubectl -n argocd rollout status deploy/argocd-server --timeout=300s
 ```
 

@@ -39,7 +39,7 @@ Through the repository entry point:
 ./cilium/cilium-up.sh <distro>
 ```
 
-Chart `cilium/cilium` **`1.20.0`**, read from `lab.env` (`CILIUM_VERSION`) and overridable per run
+Chart `cilium/cilium` **`1.20.6`**, read from `lab.env` (`CILIUM_VERSION`) and overridable per run
 (`CILIUM_VERSION=1.20.1 ./cilium/cilium-up.sh`). Idempotent (`helm upgrade --install` +
 `kubectl apply`). `../platform-up.sh` calls it as step **[1/4]** — so there is nothing to run
 here if you go through the full platform.
@@ -57,7 +57,7 @@ This is **the most distribution-dependent component** in the whole repository.
 | Helm value | Talos | kubeadm | Why |
 |---|---|---|---|
 | `ipam.mode` | `kubernetes` | `cluster-pool` | On Talos the kube-controller-manager already carves per-node `podCIDR`s and Cilium follows them. On kubeadm the Cilium operator owns the pool (hence `clusterPoolIPv4PodCIDRList` + `clusterPoolIPv4MaskSize=24`). |
-| `kubeProxyReplacement` | `KUBE_PROXY_REPLACEMENT`, default `true` | `KUBE_PROXY_REPLACEMENT`, default `true` | **Same variable, same default, on both.** Only the bootstrap differs: `cluster.proxy.disabled: true` in the Talos machine config (`talos/patch-no-kube-proxy.yaml`), `kubeadm init --skip-phases=addon/kube-proxy` on kubeadm. Either way there is then **no kube-proxy** and Cilium must take over in eBPF — getting the value wrong breaks **every** Service (CoreDNS included). |
+| `kubeProxyReplacement` | `KUBE_PROXY_REPLACEMENT`, default `true` | `KUBE_PROXY_REPLACEMENT`, default `true` | **Same variable, same default, on both.** Only the bootstrap differs: `KubeProxyConfig enabled: false` in the Talos machine config (`talos/patch-no-kube-proxy.yaml`), `kubeadm init --skip-phases=addon/kube-proxy` on kubeadm. Either way there is then **no kube-proxy** and Cilium must take over in eBPF — getting the value wrong breaks **every** Service (CoreDNS included). |
 | `cgroup.autoMount.enabled` + `cgroup.hostRoot` | `false` + `/sys/fs/cgroup` (**required**) | not set | Talos already mounts cgroup2 and the pod cannot remount `/sys/fs/cgroup` (read-only). On Debian the chart handles it: forcing these would be **harmful**. |
 | `securityContext.capabilities.*` | explicit lists (**required**) | not set | Talos rejects the chart's implicit `privileged`. |
 | `devices` | `enp0s8` | `eth1`/`enp0s8`, **detected** in `_out/cluster.env` | Without pinning, Cilium picks the NAT NIC `10.0.2.15` — identical on every VM ⇒ broken cross-node traffic and DNS. |
@@ -105,7 +105,7 @@ helm search repo cilium/cilium --versions | head -3      # check the latest stab
 
 ```bash
 helm upgrade --install cilium cilium/cilium -n kube-system --create-namespace \
-  --version 1.20.0 \
+  --version 1.20.6 \
   --set envoy.enabled=false \
   --set kubeProxyReplacement=true \
   --set k8sServiceHost=192.168.56.5 --set k8sServicePort=6443 \
@@ -126,7 +126,7 @@ helm upgrade --install cilium cilium/cilium -n kube-system --create-namespace \
 
 ```bash
 helm upgrade --install cilium cilium/cilium -n kube-system --create-namespace \
-  --version 1.20.0 \
+  --version 1.20.6 \
   --set envoy.enabled=false \
   --set kubeProxyReplacement=true \
   --set k8sServiceHost=192.168.56.5 --set k8sServicePort=6443 \
@@ -185,7 +185,7 @@ kubectl -n kube-system get ds kube-proxy 2>&1 | tail -1
 | `devices=<HOSTONLY_IF>` | **the key one**: pins the **host-only** NIC (read from `_out/cluster.env`, never hardcoded). Without it, Cilium picks the NIC carrying the default route (NAT `10.0.2.15`, identical on every VM) → unusable VTEP and ARP |
 | `routingMode=tunnel` + `tunnelProtocol=vxlan` | encapsulation between nodes. There is **no router** on the host-only network, so native routing would need a static route per node on the VirtualBox side: tunnelling avoids the whole problem |
 | `ipam.mode=cluster-pool` + `ipam.operator.clusterPoolIPv4PodCIDRList={<POD_CIDR>}` + `clusterPoolIPv4MaskSize=24` | ⚠️ **the trap**: the cluster-pool default is `10.0.0.0/8`, completely independent from the `podSubnet` declared to kubeadm. Without passing `POD_CIDR` back explicitly, kubeadm and Cilium do not talk about the same network |
-| `kubeProxyReplacement=<KUBE_PROXY_REPLACEMENT>` | `true` (the default of **both** labs): the bootstrap installed no kube-proxy — `kubeadm init --skip-phases=addon/kube-proxy`, or `cluster.proxy.disabled: true` in the Talos machine config — so there is **no kube-proxy at all** and Cilium serves the Services in eBPF. `false`: kube-proxy is there, Cilium sits on top |
+| `kubeProxyReplacement=<KUBE_PROXY_REPLACEMENT>` | `true` (the default of **both** labs): the bootstrap installed no kube-proxy — `kubeadm init --skip-phases=addon/kube-proxy`, or `KubeProxyConfig enabled: false` in the Talos machine config — so there is **no kube-proxy at all** and Cilium serves the Services in eBPF. `false`: kube-proxy is there, Cilium sits on top |
 | `k8sServiceHost=<VIP>` + `k8sServicePort=6443` | **mandatory without kube-proxy**, hence on both labs by default: nothing provisions the apiserver ClusterIP any more, so the agent cannot bootstrap through `kubernetes.default`. We point at the **VIP** (keepalived on kubeadm, native on Talos), not at cp1's own IP: the VIP survives losing cp1, and it is the address already baked into the certificates. On Talos, Cilium's own docs suggest KubePrism (`localhost:7445`) instead — the VIP is kept here so both labs share one code path |
 | `l2announcements.enabled=true` | **enables** the controller that answers ARP; without it the `CiliumL2AnnouncementPolicy` is ignored |
 | `externalIPs.enabled=true` | support for Service `externalIPs` |
@@ -278,7 +278,7 @@ kubectl -n kube-system port-forward svc/hubble-ui 12000:80     # then http://loc
 - **Replacing kube-proxy is decided at bootstrap, not here — on both labs.**
   `KUBE_PROXY_REPLACEMENT=true` makes `kubeadm/cluster-up.sh` run
   `kubeadm init --skip-phases=addon/kube-proxy`, and `talos/cluster-up.sh` add
-  `talos/patch-no-kube-proxy.yaml` (`cluster.proxy.disabled: true`) to the generated machine
+  `talos/patch-no-kube-proxy.yaml` (`KubeProxyConfig enabled: false`) to the generated machine
   config. This script then reads the same value back — from `_out/cluster.env` on kubeadm, from
   `lab.env` on Talos, where nothing detects it. Flipping only one of the two loses every Service
   in the cluster. Changing your mind means rebuilding the cluster, not re-running this script.

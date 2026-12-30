@@ -65,13 +65,13 @@ brings the pods back sealed (§🔐). `VAULT_CHART_VERSION=…` overrides the ch
 helm repo add hashicorp https://helm.releases.hashicorp.com && helm repo update
 helm upgrade --install vault hashicorp/vault \
   --namespace vault --create-namespace \
-  --version 0.34.0 \
+  --version 0.35.0 \
   --values vault-cluster/values.yaml
 ```
 
 </details>
 
-Chart **0.34.0** → image **`hashicorp/vault:2.0.3`** (pinned versions, see the header of
+Chart **0.35.0** → image **`hashicorp/vault:2.2.2`** (pinned versions, see the header of
 `values.yaml`).
 
 The 3 pods start, then stay **`0/1 Running` and SEALED**: that is expected, the readiness probe
@@ -108,7 +108,7 @@ kubectl get sc longhorn      # 3 Raft PVCs: without it the pods stay Pending
 ```bash
 helm repo add hashicorp https://helm.releases.hashicorp.com && helm repo update hashicorp
 helm upgrade --install vault hashicorp/vault -n vault --create-namespace \
-  --version 0.34.0 \
+  --version 0.35.0 \
   --values vault-cluster/values.yaml
 kubectl -n vault get pods -w        # the 3 pods come up NOT READY: they are SEALED
 ```

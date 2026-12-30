@@ -25,7 +25,7 @@
 #              otherwise.
 # kube-proxy is replaceable on BOTH labs (`KUBE_PROXY_REPLACEMENT`, default `true`): only the
 # bootstrap mechanism differs — `kubeadm init --skip-phases=addon/kube-proxy` on one side,
-# `cluster.proxy.disabled: true` in the machine config on the other.
+# `KubeProxyConfig enabled: false` in the machine config on the other.
 #
 # Called by platform-up.sh (step 1), but runnable on its own.
 # Idempotent: `helm upgrade --install` + `kubectl apply`.
@@ -36,7 +36,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "${HERE}/../lib/common.sh"
 k8s_init "$@"
 
-CILIUM_VERSION="$(read_param CILIUM_VERSION 1.20.0)"
+CILIUM_VERSION="$(read_param CILIUM_VERSION 1.20.6)"
 
 # LoadBalancer IP range (not in cluster.env: it is pure intent).
 LB_POOL_START="$(read_param LB_POOL_START 192.168.56.200)"
@@ -45,7 +45,7 @@ LB_POOL_END="$(read_param LB_POOL_END 192.168.56.230)"
 # kube-proxy replacement: MUST reflect what was actually done at bootstrap. Both labs default
 # to `true`, and each disables kube-proxy its own way:
 #   kubeadm: `kubeadm init --skip-phases=addon/kube-proxy` (kubeadm/cluster-up.sh);
-#   talos  : `cluster.proxy.disabled: true` in the machine config
+#   talos  : `KubeProxyConfig enabled: false` in the machine config
 #            (talos/patch-no-kube-proxy.yaml, added by talos/cluster-up.sh).
 # In both cases there is then NO kube-proxy in the cluster and Cilium has to take over in
 # eBPF. Getting this value wrong breaks every Service in the cluster, CoreDNS included — the

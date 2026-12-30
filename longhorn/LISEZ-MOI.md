@@ -2,7 +2,7 @@
 [English](README.md) · **Français**
 <!-- /i18n -->
 
-# 🐮 `longhorn/` — stockage bloc répliqué (Longhorn 1.12) sur Talos **et** kubeadm
+# 🐮 `longhorn/` — stockage bloc répliqué (Longhorn 1.13) sur Talos **et** kubeadm
 
 > Fournit des `PersistentVolume` **répliqués entre workers** (StorageClass `longhorn`) à partir
 > du disque des nodes, sans matériel ni cloud provider. C'est le seul stockage **HA** du lab :
@@ -31,7 +31,7 @@ Fichiers du dossier :
 | Prérequis | Pourquoi | Vérifier |
 |---|---|---|
 | **iSCSI sur chaque node** — **kubeadm** : paquets `open-iscsi` + `nfs-common`, `iscsid` actif, module `iscsi_tcp`, posés par `kubeadm/provision.sh`. **Talos** : extensions `iscsi-tools` + `util-linux-tools` CUITES dans l'image d'installation (cf. `schematic.yaml`), vérifiées par `longhorn-up.sh` | `longhorn-manager` et le plugin CSI appellent `iscsiadm` pour attacher les volumes. Sans lui, les pods CSI partent en `CrashLoopBackOff` avec `iscsiadm: not found` | kubeadm : `vagrant ssh k8s-w1 -c 'systemctl is-active iscsid'` · Talos : `talosctl -n <ip> get extensions` |
-| **Montage kubelet `rshared`** sur `/var/lib/longhorn` — **Talos uniquement** (`patch-longhorn.yaml`, appliqué par `longhorn-up.sh`) | le kubelet Talos tourne dans un conteneur, sans propagation de montage bidirectionnelle | `talosctl -n <ip> get mc -o yaml \| grep /var/lib/longhorn` |
+| **Volume utilisateur `longhorn`**, monté sur `/var/mnt/longhorn` — **Talos uniquement** (`patch-longhorn.yaml`, appliqué par `longhorn-up.sh`) | le kubelet Talos tourne dans un conteneur ; un volume utilisateur lui parvient avec la propagation de montage bidirectionnelle | `talosctl -n <ip> get volumestatus u-longhorn` |
 | `talosctl` dans le `PATH` — **Talos uniquement** | vérification des extensions + patch du montage | `talosctl version --client` |
 | `helm` dans le `PATH` | le chart | `helm version` |
 | Namespace `longhorn-system` en PodSecurity `privileged` | les pods Longhorn sont privilégiés (iSCSI, hostPath) — **posé par `longhorn-up.sh`** | `kubectl get ns longhorn-system --show-labels` |
@@ -43,7 +43,7 @@ Fichiers du dossier :
 > | Talos | kubeadm / Debian |
 > |---|---|
 > | **Extensions système** `iscsi-tools` + `util-linux-tools`, *cuites* dans l'image de l'installeur. Un node sans elles n'est pas réparable à chaud — il faut le réinstaller ou l'upgrader vers une nouvelle ref Image Factory. `longhorn-up.sh` ne peut que *vérifier* (`talosctl get extensions`) et refuser d'aller plus loin. | Deux **paquets apt**. `kubeadm/provision.sh` fait `apt-get install -y open-iscsi nfs-common`, `systemctl enable --now iscsid` et charge `iscsi_tcp` (`/etc/modules-load.d/iscsi.conf`) sur **chaque** node, au provisioning. Rien à vérifier, rien à cuire. |
-> | **Montage kubelet `rshared`** sur `/var/lib/longhorn`, appliqué par `talosctl patch mc` (à chaud, sans reboot) : le kubelet Talos tourne dans un conteneur et n'a pas la propagation de montage bidirectionnelle. | `/var/lib/longhorn` est un dossier ordinaire du système de fichiers racine, et le kubelet tourne directement sur l'hôte : la propagation de montage est déjà bonne. Rien à patcher. |
+> | **Volume utilisateur `longhorn`** (`UserVolumeConfig`) sur `/var/mnt/longhorn`, appliqué par `talosctl patch mc` (à chaud, sans reboot) : le kubelet Talos tourne dans un conteneur, et l'ancien `machine.kubelet.extraMounts` est refusé par les configurations multi-documents de Talos 1.14+. | `/var/lib/longhorn` est un dossier ordinaire du système de fichiers racine, et le kubelet tourne directement sur l'hôte : la propagation de montage est déjà bonne. Rien à patcher. |
 >
 > Conséquence : sur Talos, `longhorn-up.sh` exige `talosctl` et fait **5** étapes ; sur kubeadm,
 > il en fait **3**. Les fichiers `patch-longhorn.yaml` et `schematic.yaml` ne servent que sur
@@ -56,7 +56,7 @@ Via le point d'entrée du dépôt :
 ./install.sh <distro> longhorn     # <distro> = talos | kubeadm
 ```
 
-Version épinglée : chart **Longhorn 1.12.0**.
+Version épinglée : chart **Longhorn 1.13.1**.
 
 ```bash
 ./longhorn/longhorn-up.sh <distro>
@@ -93,7 +93,7 @@ helm repo add longhorn https://charts.longhorn.io && helm repo update
 # --version : épingle ; vérifier la dernière sur charts.longhorn.io
 helm install longhorn longhorn/longhorn \
   --namespace longhorn-system \
-  --version 1.12.0 \
+  --version 1.13.1 \
   -f longhorn/values.yaml
 kubectl -n longhorn-system rollout status deploy/longhorn-driver-deployer
 kubectl apply -f longhorn/longhorn-r1-storageclass.yaml
@@ -107,10 +107,10 @@ structurante de ce composant (`LONGHORN_PREP_REQUIRED` dans les profils).
 | | Talos | kubeadm |
 |---|---|---|
 | iSCSI (`iscsiadm`) | **extension système** `iscsi-tools` + `util-linux-tools`, CUITE dans l'image d'installation (`longhorn/schematic.yaml` → image factory, `INSTALLER_IMAGE` dans `lab.env`). Un node sans elles est irrécupérable à chaud : les pods CSI partent en `CrashLoopBackOff` (`iscsiadm: not found`) | **paquet** : `apt-get install -y open-iscsi nfs-common` + `systemctl enable --now iscsid` + module `iscsi_tcp`, posés par `kubeadm/provision.sh` au provisioning |
-| Propagation de montage | montage kubelet `rshared` sur `/var/lib/longhorn` à appliquer (`longhorn/patch-longhorn.yaml`, `talosctl patch mc`, à chaud, sans reboot) — le kubelet Talos tourne dans un conteneur | rien à faire : le kubelet tourne sur l'hôte, `/var/lib/longhorn` est un dossier ordinaire |
+| Propagation de montage | volume utilisateur `longhorn` à déclarer (`longhorn/patch-longhorn.yaml`, `talosctl patch mc`, à chaud, sans reboot) — le kubelet Talos tourne dans un conteneur | rien à faire : le kubelet tourne sur l'hôte, `/var/lib/longhorn` est un dossier ordinaire |
 | Outils requis sur l'hôte | `kubectl`, `helm`, **`talosctl`** | `kubectl`, `helm` |
 | Étapes du script | **5** (extensions → patch → namespace → chart → HTTPRoute) | **3** (namespace → chart → HTTPRoute) |
-| Où vivent les données | partition `EPHEMERAL` (perdue à un `reset` sans `--preserve`), disque ~20 Go partagé avec l'OS | disque de la box, partagé avec l'OS et les images |
+| Où vivent les données | `/var/mnt/longhorn`, sur la partition `EPHEMERAL` (perdue à un `reset` sans `--preserve`), disque ~20 Go partagé avec l'OS | `/var/lib/longhorn`, sur le disque de la box, partagé avec l'OS et les images |
 | Label PodSecurity `privileged` | **indispensable** (défaut cluster `baseline`) | documentation d'intention |
 
 ## 🎓 Pas à pas guidé (formation)
@@ -136,13 +136,17 @@ done
 #   talosctl -n <ip> upgrade --image <image-factory> --preserve
 ```
 
-### 2. (Talos uniquement) Appliquer le montage kubelet `rshared`
+### 2. (Talos uniquement) Déclarer le volume utilisateur `longhorn`
 
 ```bash
-talosctl -n 192.168.56.101 get mc -o yaml | grep -q /var/lib/longhorn \
+talosctl -n 192.168.56.101 get volumestatus u-longhorn 2>/dev/null \
   || talosctl -n 192.168.56.101 patch mc --patch @longhorn/patch-longhorn.yaml
 # … à répéter sur chaque worker. Appliqué à chaud, sans reboot.
 ```
+
+> ⚠️ **Cluster où Longhorn tourne déjà sur `/var/lib/longhorn`** (Talos < 1.14 avec l'ancien
+> patch `extraMounts`) : `defaultDataPath` ne vaut que pour les nodes qui rejoignent ensuite.
+> Les disques déjà enregistrés gardent leur chemin, et ont toujours besoin de ce montage.
 
 > Sur **kubeadm**, les étapes 1 et 2 n'existent pas : `open-iscsi` est déjà installé et actif
 > sur chaque node. Vérification facultative :
@@ -176,8 +180,9 @@ echo "réplicas bloc : $REPLICAS"
 helm repo add longhorn https://charts.longhorn.io && helm repo update longhorn
 helm upgrade --install longhorn longhorn/longhorn \
   --namespace longhorn-system \
-  --version 1.12.0 \
+  --version 1.13.1 \
   --values longhorn/values.yaml \
+  --set "defaultSettings.defaultDataPath=/var/mnt/longhorn" \
   --set "defaultSettings.defaultReplicaCount=${REPLICAS}" \
   --set "persistence.defaultClassReplicaCount=${REPLICAS}" \
   --wait --timeout 10m
@@ -219,8 +224,8 @@ seule fois** ici, consommée ailleurs.
 
 ### Disque dédié (setup « propre », optionnel)
 
-Longhorn 1.10+ recommande un disque dédié. Ici, par défaut, on reste sur `/var/lib/longhorn`
-(disque unique de la box). Pour faire propre :
+Longhorn 1.10+ recommande un disque dédié. Ici, par défaut, on reste sur le disque
+unique de la VM (`/var/lib/longhorn` sur kubeadm, `/var/mnt/longhorn` sur Talos). Pour faire propre :
 
 1. **VirtualBox** : attacher un `.vdi` supplémentaire par worker (contrôleur SATA, port
    suivant) — nécessite un ajout dans le `Vagrantfile` (bloc
@@ -237,6 +242,9 @@ Longhorn 1.10+ recommande un disque dédié. Ici, par défaut, on reste sur `/va
      --reuse-values --set defaultSettings.defaultDataPath=/mnt/longhorn
    ```
    Aucun patch de propagation de montage à faire — c'était une contrainte Talos.
+3. **Talos** : dans `patch-longhorn.yaml`, remplacer `volumeType: directory` par
+   `volumeType: disk` et un `provisioning.diskSelector` (p. ex. `match: '!system_disk'`). Le
+   chemin de montage ne change pas, donc rien ne change côté Longhorn.
 
 ## ✅ Vérifier
 
@@ -264,7 +272,7 @@ kubectl delete pvc test-longhorn
 > ℹ️ Longhorn livre un **script de vérification d'environnement** qui audite chaque node (iSCSI,
 > NFS, `multipathd`, modules noyau) — le moyen le plus rapide de confirmer les prérequis
 > Debian :
-> `curl -sSfL https://raw.githubusercontent.com/longhorn/longhorn/v1.12.0/scripts/environment_check.sh | bash`
+> `curl -sSfL https://raw.githubusercontent.com/longhorn/longhorn/v1.13.1/scripts/environment_check.sh | bash`
 
 ## 🌐 Accès
 
@@ -319,7 +327,7 @@ même nom dans les deux cas, cf. [`../self-signed/LISEZ-MOI.md`](../self-signed/
   s'approprie les devices bloc de Longhorn et les volumes ne s'attachent plus
   (`failed to get devicemapper`). Les blacklister dans `/etc/multipath.conf`
   (`devices { device { vendor "IET" ... } }`), ou ne pas installer le paquet.
-- **Disque partagé** : Longhorn sur `/var/lib/longhorn` consomme le même système de fichiers que
+- **Disque partagé** : Longhorn consomme le même système de fichiers que
   l'OS, les images conteneurs et etcd → surveiller `DiskPressure`, préférer `longhorn-r1`, ou
   passer au disque dédié (ci-dessus).
 - **`vagrant destroy` d'un worker détruit ses réplicas.** Sur `longhorn` (3 réplicas) Longhorn
@@ -330,6 +338,6 @@ même nom dans les deux cas, cf. [`../self-signed/LISEZ-MOI.md`](../self-signed/
 
 ## 📚 Références
 
-- [Longhorn — Prérequis d'installation (1.12)](https://longhorn.io/docs/1.12.0/deploy/install/#installation-requirements)
-- [Longhorn — Quick Installation](https://longhorn.io/docs/1.12.0/deploy/install/)
+- [Longhorn — Prérequis d'installation (1.13)](https://longhorn.io/docs/1.13.1/deploy/install/#installation-requirements)
+- [Longhorn — Quick Installation](https://longhorn.io/docs/1.13.1/deploy/install/)
 - `kubeadm/provision.sh` — là où `open-iscsi`, `nfs-common` et le module `iscsi_tcp` sont posés.
