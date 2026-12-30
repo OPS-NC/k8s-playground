@@ -42,7 +42,7 @@ k8s_init "$@"
 # --- Pinned version (overridable through an environment variable) ------------
 # One version for everything: the operator manifests carry the server image
 # (`RELATED_IMAGE_KEYCLOAK`), so operator and server move together.
-KEYCLOAK_VERSION="${KEYCLOAK_VERSION:-26.7.0}"
+KEYCLOAK_VERSION="${KEYCLOAK_VERSION:-26.8.4}"
 NS="${NS:-keycloak}"
 BASE_URL="https://raw.githubusercontent.com/keycloak/keycloak-k8s-resources/${KEYCLOAK_VERSION}/kubernetes"
 

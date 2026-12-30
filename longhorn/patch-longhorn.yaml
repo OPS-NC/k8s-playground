@@ -1,24 +1,26 @@
-# Talos machine config patch for Longhorn — kubelet.extraMounts.
+# Talos machine config patch for Longhorn — the volume its data lives on.
 #
-# `/var/lib/longhorn` shared as `rshared`: mandatory for the bidirectional mount propagation
-# of the longhorn-manager (the Talos kubelet is containerised). To be applied wherever
-# Longhorn volumes will be mounted — here, the WORKERS (the CPs are `NoSchedule`).
+# Talos 1.14+ (multi-document machine config): `machine.kubelet.extraMounts` is gone, the
+# `KubeletConfig` document has no equivalent, and mixing the two is refused ("kubelet config is
+# already set in v1alpha1 config"). User volumes replace it: Talos mounts each of them under
+# `/var/mnt/<name>` and hands it to the kubelet with the bidirectional mount propagation
+# longhorn-manager needs.
 #
-# The installer WITH the extensions (iscsi-tools + util-linux-tools, see schematic.yaml) is NO
-# LONGER handled here: it is driven by `INSTALLER_IMAGE` in `lab.env`
-# (cluster-up.sh --install-image). This patch therefore only does the mount.
+# `volumeType: directory`: a plain directory of the EPHEMERAL partition, because the lab's VMs
+# have a single disk. With a dedicated disk, replace it by `volumeType: disk` + a
+# `provisioning.diskSelector` (see the README, "Dedicated disk" section): same mount path,
+# nothing else to change.
 #
-# How to apply:
-#   - fresh cluster : `--config-patch @longhorn/patch-longhorn.yaml` at gen config time;
-#   - running cluster: `talosctl -n <worker-ip> patch mc --patch @longhorn/patch-longhorn.yaml`
-#     (applied without a reboot).
-machine:
-  kubelet:
-    extraMounts:
-      - destination: /var/lib/longhorn
-        type: bind
-        source: /var/lib/longhorn
-        options:
-          - bind
-          - rshared
-          - rw
+# The name decides the path: `longhorn` => /var/mnt/longhorn, which must stay equal to
+# LONGHORN_DATA_PATH in lib/profiles/talos.sh.
+#
+# To be applied wherever replicas live — here, the WORKERS (the CPs are `NoSchedule`).
+# `longhorn-up.sh` does it, without a reboot. By hand:
+#   talosctl -n <worker-ip> patch mc --patch @longhorn/patch-longhorn.yaml
+#
+# The iscsi-tools + util-linux-tools extensions are NOT handled here: they are baked into
+# `INSTALLER_IMAGE` (lab.env), see schematic.yaml.
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: longhorn
+volumeType: directory

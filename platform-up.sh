@@ -45,7 +45,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 k8s_init "$@"
 
 # --- Pinned versions (overridable through an environment variable) -----------
-ENVOY_GW_VERSION="${ENVOY_GW_VERSION:-1.8.3}"
+ENVOY_GW_VERSION="${ENVOY_GW_VERSION:-1.10.1}"
 CERT_MANAGER_VERSION="${CERT_MANAGER_VERSION:-v1.21.1}"
 
 # kubeadm guard rail: without `_out/cluster.env` we fall back to GUESSED values. Better to say
@@ -143,7 +143,7 @@ KUBE_PROXY_REPLACEMENT="$(printf '%s' "$KUBE_PROXY_REPLACEMENT" | tr '[:upper:]'
 
 # ⚠️ The forbidden pair, on BOTH labs. With KUBE_PROXY_REPLACEMENT=true there is NO kube-proxy
 # in the cluster at all — `kubeadm init --skip-phases=addon/kube-proxy` on kubeadm,
-# `cluster.proxy.disabled: true` in the machine config on Talos. Only Cilium knows how to
+# `KubeProxyConfig enabled: false` in the machine config on Talos. Only Cilium knows how to
 # replace it: with calico/flannel/none no ClusterIP would answer any more (CoreDNS included).
 # Both `cluster-up.sh` already refuse that pair at bootstrap; we re-check it because lab.env
 # may have been edited since, and the breakage would be unreadable.
@@ -230,6 +230,13 @@ case "$LB_ANNOUNCER" in
 esac
 
 log "[2/4] Envoy Gateway ${ENVOY_GW_VERSION} + main-gateway"
+# `helm upgrade` NEVER touches the CRDs of a chart's crds/ directory: without this, moving an
+# existing cluster to a new Envoy Gateway keeps the OLD Gateway API CRDs, and the controller
+# silently skips the kinds it can no longer read (TCPRoute/UDPRoute since 1.9). Server-side:
+# these CRDs are too big for the last-applied annotation. On a fresh cluster, Helm then finds
+# them in place.
+helm show crds oci://docker.io/envoyproxy/gateway-helm --version "${ENVOY_GW_VERSION}" 2>/dev/null \
+  | kubectl apply --server-side --force-conflicts -f - >/dev/null
 helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm \
   --version "${ENVOY_GW_VERSION}" -n envoy-gateway-system --create-namespace
 kubectl -n envoy-gateway-system rollout status deploy/envoy-gateway --timeout=180s

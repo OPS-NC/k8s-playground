@@ -67,7 +67,7 @@ Through the repository entry point:
 ./keycloak/keycloak-up.sh <distro>
 ```
 
-Keycloak **`26.7.0`** (operator **and** server: the operator manifests carry the server image),
+Keycloak **`26.8.4`** (operator **and** server: the operator manifests carry the server image),
 pinned in the script via `KEYCLOAK_VERSION` (can be overridden). Idempotent (`kubectl apply`
 everywhere; the demo password is generated only if its Secret is missing).
 
@@ -75,7 +75,7 @@ everywhere; the demo password is generated only if its Secret is missing).
 <summary>Manual equivalent</summary>
 
 ```bash
-V=26.7.0
+V=26.8.4
 B=https://raw.githubusercontent.com/keycloak/keycloak-k8s-resources/$V/kubernetes
 kubectl create namespace keycloak
 kubectl apply -f keycloak/01-postgres.yaml
@@ -139,7 +139,7 @@ going through the operator rather than writing a `postgres:17` Deployment by han
 ### 2. The Keycloak operator
 
 ```bash
-V=26.7.0
+V=26.8.4
 B=https://raw.githubusercontent.com/keycloak/keycloak-k8s-resources/$V/kubernetes
 for c in keycloaks keycloakrealmimports keycloakoidcclients keycloaksamlclients; do
   kubectl apply --server-side -f "$B/$c.k8s.keycloak.org-v1.yml"

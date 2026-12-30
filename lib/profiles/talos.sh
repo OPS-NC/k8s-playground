@@ -34,7 +34,7 @@ DEFAULT_HOSTONLY_IF="enp0s8"
 DEFAULT_POD_CIDR="10.244.0.0/16"
 # kube-proxy is OPTIONAL, exactly as on kubeadm: `KUBE_PROXY_REPLACEMENT=true` (the lab
 # default) makes talos/cluster-up.sh add `talos/patch-no-kube-proxy.yaml`
-# (`cluster.proxy.disabled: true`) to the generated machine config, so the Talos bootstrap
+# (`KubeProxyConfig enabled: false`) to the generated machine config, so the Talos bootstrap
 # renders NO kube-proxy manifest and Cilium serves the Services in eBPF.
 # ⚠️ On Talos this value is an INTENT read from `lab.env` — there is no `_out/cluster.env`
 #    here to turn it into a detected fact. It MUST match what the bootstrap actually did:
@@ -72,9 +72,11 @@ LOCAL_PATH_DIR="/var/local-path-provisioner"
 #   1. the `iscsi-tools` + `util-linux-tools` extensions baked into INSTALLER_IMAGE
 #      (see longhorn/schematic.yaml): without them the CSI pods go into CrashLoopBackOff
 #      (`iscsiadm: not found`) and nothing fixes that at runtime;
-#   2. an `rshared` kubelet mount on /var/lib/longhorn (longhorn/patch-longhorn.yaml): the
-#      Talos kubelet runs in a container with no bidirectional mount propagation.
+#   2. a `longhorn` user volume (longhorn/patch-longhorn.yaml): the Talos kubelet runs in a
+#      container, and user volumes are what reaches it with bidirectional mount propagation.
 LONGHORN_PREP_REQUIRED=true
+# Talos always mounts the user volume `longhorn` here; not configurable.
+LONGHORN_DATA_PATH="/var/mnt/longhorn"
 
 # --- Backup (velero/) ---------------------------------------------------------
 # Velero's node-agent reads the volume data where the KUBELET has already mounted it, through a

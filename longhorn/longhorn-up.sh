@@ -15,9 +15,10 @@
 #         (`talosctl get extensions`): a node without them cannot be fixed without a
 #         reinstall (`iscsiadm: not found` => CSI in CrashLoopBackOff), hence a failure BEFORE
 #         the chart is laid down. Image to be generated from longhorn/schematic.yaml.
-#      2. `rshared` kubelet mount on /var/lib/longhorn (longhorn/patch-longhorn.yaml,
-#         `talosctl patch mc`): the Talos kubelet runs in a container with no bidirectional
-#         mount propagation. Applied at runtime, without a reboot, and only where missing.
+#      2. a `longhorn` user volume mounted on /var/mnt/longhorn (longhorn/patch-longhorn.yaml,
+#         `talosctl patch mc`): the Talos kubelet runs in a container, and only a user volume
+#         reaches it with bidirectional mount propagation. Applied at runtime, without a
+#         reboot, and only where missing.
 #
 #    kubeadm (LONGHORN_PREP_REQUIRED=false): both fall away.
 #      1. the iSCSI prerequisite is a PACKAGE: `kubeadm/provision.sh` runs
@@ -39,7 +40,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 k8s_init "$@"
 
 # --- Pinned version (overridable through an environment variable) ------------
-LONGHORN_VERSION="${LONGHORN_VERSION:-1.12.0}"
+LONGHORN_VERSION="${LONGHORN_VERSION:-1.13.1}"
 
 # --- Prerequisites ----------------------------------------------------------
 need kubectl helm
@@ -77,16 +78,22 @@ if [ "$LONGHORN_PREP_REQUIRED" = "true" ]; then
     fi
   done
 
-  log "[Talos 2/2] rshared kubelet mount on /var/lib/longhorn (patch-longhorn.yaml)"
+  log "[Talos 2/2] user volume on ${LONGHORN_DATA_PATH} (patch-longhorn.yaml)"
   # `cluster-up.sh` only passes patch-all / patch-cp / cni-* to gen config: on a fresh cluster
-  # this mount is always missing. Applied at runtime, without a reboot.
+  # this volume is always missing. Applied at runtime, without a reboot.
   for ip in "${worker_ips[@]}"; do
-    if talosctl -n "$ip" get mc -o yaml 2>/dev/null | grep -q '/var/lib/longhorn'; then
-      echo "    ${ip}: extraMounts already present, nothing to do"
+    if talosctl -n "$ip" get volumestatus u-longhorn >/dev/null 2>&1; then
+      echo "    ${ip}: user volume already present, nothing to do"
     else
       echo "    ${ip}: applying the patch…"
       talosctl -n "$ip" patch mc --patch "@${HERE}/patch-longhorn.yaml"
     fi
+    # Longhorn registers its disk once, at first start: the volume must be mounted BEFORE.
+    for _ in $(seq 1 30); do
+      talosctl -n "$ip" get volumestatus u-longhorn -o yaml 2>/dev/null | grep -q 'phase: ready' && continue 2
+      sleep 2
+    done
+    fail "${ip}: the longhorn user volume is not ready (talosctl -n ${ip} get volumestatus u-longhorn)"
   done
 fi
 
@@ -132,6 +139,7 @@ helm upgrade --install longhorn longhorn/longhorn \
   --namespace longhorn-system \
   --version "${LONGHORN_VERSION}" \
   --values "${HERE}"/values.yaml \
+  --set "defaultSettings.defaultDataPath=${LONGHORN_DATA_PATH}" \
   --set "defaultSettings.defaultReplicaCount=${REPLICAS}" \
   --set "persistence.defaultClassReplicaCount=${REPLICAS}" \
   --wait --timeout 10m

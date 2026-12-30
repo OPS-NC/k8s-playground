@@ -4,11 +4,12 @@ defaultSettings:
   #   kubeadm: /var/lib/longhorn is a plain directory of the VM's root filesystem (the
   #     Vagrantfile attaches NO extra disk) → Longhorn shares the box's disk with the OS and
   #     the container images;
-  #   Talos  : /var/lib/longhorn lives on the EPHEMERAL partition (persistent across reboots,
+  #   Talos  : /var/mnt/longhorn, a user volume of type `directory` on the EPHEMERAL partition (persistent across reboots,
   #     NOT across a reset/reinstall without --preserve), on a ~20 GB install disk that is
   #     also SHARED with the OS.
   # In both cases → keep an eye on `DiskPressure`. For real storage, attach a dedicated disk
-  # and mount it (see the README, "Dedicated disk" section; /var/mnt/longhorn on Talos).
+  # and mount it (see the README, "Dedicated disk" section).
+  # `longhorn-up.sh` overrides this value with LONGHORN_DATA_PATH (lib/profiles/<distro>.sh).
   defaultDataPath: /var/lib/longhorn
   # Number of replicas = number of available storage nodes. `longhorn-up.sh` overrides this
   # value with the number of workers ACTUALLY present in the cluster (capped at 3) —

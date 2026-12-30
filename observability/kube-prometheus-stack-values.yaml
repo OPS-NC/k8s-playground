@@ -127,7 +127,7 @@ kubeEtcd:
 
 # kube-proxy: DISABLED because it DOES NOT EXIST — on EITHER lab.
 # `KUBE_PROXY_REPLACEMENT=true` is the `lab.env` default of both: `kubeadm init
-# --skip-phases=addon/kube-proxy` on kubeadm, `cluster.proxy.disabled: true` in the machine
+# --skip-phases=addon/kube-proxy` on kubeadm, `KubeProxyConfig enabled: false` in the machine
 # config on Talos. Cilium handles Services in eBPF in both cases, and the equivalent metrics
 # come from Cilium (see cilium/).
 # Even with `KUBE_PROXY_REPLACEMENT=false`, kube-proxy only exposes its metrics on

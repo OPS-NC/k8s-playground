@@ -1,5 +1,5 @@
 # values.yaml — HashiCorp Vault in HA (integrated Raft) on the Talos / kubeadm labs.
-# hashicorp/vault chart 0.34.0 (Vault 2.0.3). Namespace: vault (aligned with VSO:
+# hashicorp/vault chart 0.35.0 (Vault 2.2.2). Namespace: vault (aligned with VSO:
 # http://vault.vault.svc.cluster.local:8200).
 #
 # - Storage: integrated Raft, one 2Gi Longhorn PVC per replica (RWO).

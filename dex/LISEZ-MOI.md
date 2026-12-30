@@ -72,7 +72,7 @@ Via le point d'entrée du dépôt :
 ./dex/dex-up.sh <distro>
 ```
 
-Chart `dex/dex` **`0.24.1`** (app **v2.44.0**), épinglé dans le script via `DEX_VERSION`
+Chart `dex/dex` **`0.26.0`** (app **v2.46.0**), épinglé dans le script via `DEX_VERSION`
 (surchargeable). Idempotent, avec une exception assumée : les secrets de client ne sont générés
 que s'ils manquent, parce que les régénérer invaliderait en silence le client que l'opérateur
 Keycloak a déjà créé.
@@ -94,7 +94,7 @@ kubectl -n dex create secret generic dex-kubernetes-client \
   --from-literal=client-secret="$(openssl rand -hex 32)"
 dex/dex-up.sh <distro>                                 # l'étape 2 crée le client avec kcadm
 helm repo add dex https://charts.dexidp.io && helm repo update dex
-helm upgrade --install dex dex/dex -n dex --version 0.24.1 --values dex/values.yaml
+helm upgrade --install dex dex/dex -n dex --version 0.26.0 --values dex/values.yaml
 kubectl apply -f dex/httproute.yaml
 kubectl apply -f dex/rbac.yaml
 ```
@@ -111,9 +111,9 @@ serveur d'API Kubernetes.
 | Ce qu'est l'apiserver | un pod statique dont Talos **génère** le manifeste depuis la configuration machine | un pod statique dont le manifeste est un fichier sur le disque, généré par `kubeadm` |
 | Comment changer ses flags | `talosctl patch mc` — **la configuration est une API** | éditer la ConfigMap `kubeadm-config`, puis relancer `kubeadm init phase` **sur chaque node** |
 | Accès nécessaire | rien de plus que `talosctl` : il n'y a pas de SSH sur Talos | une session sur chaque control plane (`vagrant ssh k8s-cpN`) |
-| Forme de `extraArgs` | une **map** (`clé: valeur`), Talos `v1alpha1` | une **liste** de `{name, value}`, kubeadm `v1beta4` (Kubernetes ≥ 1.31) |
+| Forme du réglage | `jwt[]` d'un document `KubeAuthenticationConfig` (Talos 1.14+ : les flags `--oidc-*` sont refusés) | une **liste** de `{name, value}`, kubeadm `v1beta4` (Kubernetes ≥ 1.31) |
 | Redémarrage | Talos réécrit le manifeste et redémarre l'apiserver lui-même | `kubeadm` réécrit le manifeste, le kubelet le voit et redémarre le pod |
-| Où va l'AC OIDC (`SELF_SIGNED=true`) | une entrée `machine.files` **plus** un montage `cluster.apiServer.extraVolumes` : `/` est en lecture seule et le pod statique ne voit que ce qu'on lui monte | un simple `cp` dans `/etc/kubernetes/pki/`, **déjà monté** dans le pod — rien d'autre à déclarer |
+| Où va l'AC OIDC (`SELF_SIGNED=true`) | directement dans `issuer.certificateAuthority` du même document | un simple `cp` dans `/etc/kubernetes/pki/`, **déjà monté** dans le pod — rien d'autre à déclarer |
 | Variables de profil | `APISERVER_OIDC_PATCH`, `APISERVER_OIDC_MECHANISM`, `apiserver_oidc_commands()` | les mêmes trois, d'autres valeurs |
 | Patch fourni ici | [`apiserver-oidc.talos.yaml`](apiserver-oidc.talos.yaml) | [`apiserver-oidc.kubeadm.yaml`](apiserver-oidc.kubeadm.yaml) |
 
@@ -191,7 +191,7 @@ Le `clientId` doit correspondre exactement au `clientID: dex` du connecteur Dex.
 ```bash
 helm repo add dex https://charts.dexidp.io && helm repo update dex
 sed "s/lab\.example\.io/${LAB_DOMAIN}/g" dex/values.yaml > /tmp/dex-values.yaml
-helm upgrade --install dex dex/dex -n dex --version 0.24.1 --values /tmp/dex-values.yaml
+helm upgrade --install dex dex/dex -n dex --version 0.26.0 --values /tmp/dex-values.yaml
 kubectl -n dex rollout status deploy/dex --timeout=300s
 kubectl -n dex logs deploy/dex | head -20        # « config using connector: keycloak »
 ```
@@ -267,8 +267,8 @@ done
 <details>
 <summary>Wildcard non trusté (<code>SELF_SIGNED=true</code> <b>ou</b> ACME staging) : donner aussi l'AC du lab à l'apiserver</summary>
 
-`/` est en lecture seule sur Talos et le pod statique ne voit que ce qu'on lui monte. Deux
-ajouts, donc : le fichier, et le volume qui l'expose.
+Le PEM va directement dans `issuer.certificateAuthority` : ni fichier à écrire, ni volume à
+monter.
 
 ```bash
 # Le Secret wildcard marche dans TOUS les modes, et c'est tout l'intérêt : `tls.crt` porte
@@ -277,28 +277,17 @@ ajouts, donc : le fichier, et le volume qui l'expose.
 # n'existe que dans un des trois modes : ne pas s'en servir.
 kubectl -n envoy-gateway-system get secret "wildcard-$(echo "$LAB_DOMAIN" | tr . -)-tls" \
   -o jsonpath='{.data.tls\.crt}' | base64 -d > /tmp/lab-ca.crt
-CA=$(sed 's/^/          /' /tmp/lab-ca.crt)                            # indenter le PEM
-cat > /tmp/oidc-ca.talos.yaml <<EOF
-machine:
-  files:
-    - path: /var/lib/oidc/ca.crt
-      permissions: 0o644
-      op: create
-      content: |
-$CA
-cluster:
-  apiServer:
-    extraArgs:
-      oidc-ca-file: /etc/kubernetes/oidc/ca.crt
-    extraVolumes:
-      - hostPath: /var/lib/oidc
-        mountPath: /etc/kubernetes/oidc
-        readonly: true
-EOF
+# L'injecter dans le patch rendu plus haut, juste sous l'URL de l'émetteur.
+{ sed '/^ *url: /q' /tmp/oidc-issuer.talos.yaml
+  echo '        certificateAuthority: |'
+  sed 's/^/          /' /tmp/lab-ca.crt
+  sed '1,/^ *url: /d' /tmp/oidc-issuer.talos.yaml
+} > /tmp/oidc-ca.talos.yaml
+talosctl -n <IP du control plane> patch mc --dry-run --patch @/tmp/oidc-ca.talos.yaml   # relire le diff d'abord
 talosctl -n <IP du control plane> patch mc --patch @/tmp/oidc-ca.talos.yaml
 ```
 
-`op: create` refuse d'écraser : au second passage, utiliser `overwrite`.
+Ce patch s'applique **à la place** du précédent, pas par-dessus.
 </details>
 
 ### kubeadm
@@ -385,7 +374,8 @@ kubectl -n keycloak exec -i keycloak-0 -- /opt/keycloak/bin/kcadm.sh \
   get clients -r lab -q clientId=dex --fields clientId,enabled,redirectUris   # le client existe
 curl -sk https://dex.lab.example.io/.well-known/openid-configuration | jq .issuer
 
-# l'apiserver voit réellement les flags (Talos comme kubeadm) :
+# l'apiserver a réellement le réglage — Talos, puis kubeadm :
+talosctl -n <IP du control plane> get mc v1alpha1 -o yaml | grep -A8 'jwt:'
 kubectl -n kube-system get pod -l component=kube-apiserver \
   -o jsonpath='{.items[0].spec.containers[0].command}' | tr ',' '\n' | grep oidc
 
@@ -509,7 +499,7 @@ garde ses groupes jusqu'à son expiration.** Le déprovisionnement OIDC n'est ja
   L'URI doit figurer dans `staticClients[].redirectURIs` (Dex) ; côté Keycloak, le client ne
   liste que `https://dex.<LAB_DOMAIN>/callback`, qui est le callback de Dex, pas celui de kubectl.
 - **`x509: certificate signed by unknown authority`** → `SELF_SIGNED=true` et quelqu'un dans la
-  chaîne n'a pas l'AC du lab : l'apiserver (`oidc-ca-file`), kubelogin
+  chaîne n'a pas l'AC du lab : l'apiserver (`certificateAuthority` sur Talos, `oidc-ca-file` sur kubeadm), kubelogin
   (`--certificate-authority`), ou Dex quand il appelle Keycloak.
 - **Le pod Dex redémarre en boucle** → `kubectl -n dex logs deploy/dex`. Un Secret manquant, ou
   un `$KEYCLOAK_CLIENT_SECRET` non substitué, se voit comme un connecteur qui refuse de démarrer.
@@ -541,7 +531,7 @@ garde ses groupes jusqu'à son expiration.** Le déprovisionnement OIDC n'est ja
 - [Dex — connecteur OIDC](https://dexidp.io/docs/connectors/oidc/)
 - [Dex — stockage dans Kubernetes](https://dexidp.io/docs/storage/#kubernetes-custom-resource-definitions-crds)
 - [kubelogin (`kubectl oidc-login`)](https://github.com/int128/kubelogin)
-- [Talos — `cluster.apiServer.extraArgs` / `extraVolumes`](https://docs.siderolabs.com/talos/v1.11/reference/configuration/v1alpha1/config)
+- [Talos — `KubeAuthenticationConfig`](https://docs.siderolabs.com/talos/v1.15/reference/configuration/kubernetes/kubeauthenticationconfig)
 - [kubeadm — `ClusterConfiguration` v1beta4](https://kubernetes.io/docs/reference/config-api/kubeadm-config.v1beta4/)
 - [`../keycloak/LISEZ-MOI.md`](../keycloak/LISEZ-MOI.md) — le realm, les groupes et le scope `groups`
 - [`../envoy-gateway/LISEZ-MOI.md`](../envoy-gateway/LISEZ-MOI.md) — la Gateway qui porte cette route

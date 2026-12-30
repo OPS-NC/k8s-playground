@@ -55,7 +55,7 @@ The controller **is** installed by the platform, step `[2/4]`:
 ./platform-up.sh <distro>
 ```
 
-OCI chart `oci://docker.io/envoyproxy/gateway-helm` **`1.8.3`**, pinned in `../platform-up.sh`
+OCI chart `oci://docker.io/envoyproxy/gateway-helm` **`1.10.1`**, pinned in `../platform-up.sh`
 (`ENVOY_GW_VERSION`, overridable). The chart also installs the **standard Gateway API CRDs**,
 which cert-manager depends on (`config.enableGatewayAPI=true`). The script then applies
 `Envoy-Proxy.yml` and waits for the LoadBalancer IP (30 × 5 s).
@@ -65,7 +65,7 @@ which cert-manager depends on (`config.enableGatewayAPI=true`). The script then 
 
 ```bash
 helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm \
-  --version 1.8.3 -n envoy-gateway-system --create-namespace
+  --version 1.10.1 -n envoy-gateway-system --create-namespace
 kubectl -n envoy-gateway-system rollout status deploy/envoy-gateway
 kubectl apply -f envoy-gateway/Envoy-Proxy.yml
 ```
@@ -97,7 +97,7 @@ domain** (`talos.lab.example.io` / `kubeadm.lab.example.io`) and **where the lab
 
 ```bash
 helm upgrade --install eg oci://docker.io/envoyproxy/gateway-helm \
-  --version 1.8.3 -n envoy-gateway-system --create-namespace
+  --version 1.10.1 -n envoy-gateway-system --create-namespace
 kubectl -n envoy-gateway-system rollout status deploy/envoy-gateway --timeout=180s
 kubectl get crd | grep gateway.networking.k8s.io      # Gateway API CRDs ship with the chart
 ```

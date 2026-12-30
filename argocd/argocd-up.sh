@@ -20,7 +20,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "${HERE}/../lib/common.sh"
 k8s_init "$@"
 
-ARGOCD_VERSION="${ARGOCD_VERSION:-10.2.2}"
+ARGOCD_VERSION="${ARGOCD_VERSION:-10.21.2}"
 
 need kubectl helm
 require_apiserver

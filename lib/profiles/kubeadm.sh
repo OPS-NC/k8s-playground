@@ -56,6 +56,7 @@ LOCAL_PATH_DIR="/opt/local-path-provisioner"
 # chart, and `/var/lib/longhorn` is an ordinary directory whose mount propagation is already
 # fine.
 LONGHORN_PREP_REQUIRED=false
+LONGHORN_DATA_PATH="/var/lib/longhorn"          # the chart's own default
 
 # --- Backup (velero/) ---------------------------------------------------------
 # Velero's node-agent hostPath on the kubelet's pod directory. On Debian the kubelet runs

@@ -1,4 +1,4 @@
-# metric-server.yaml — metrics-server v0.9.0 (API `metrics.k8s.io` => `kubectl top`,
+# metric-server.yaml — metrics-server v0.9.2 (API `metrics.k8s.io` => `kubectl top`,
 # and the metrics source of a HorizontalPodAutoscaler).
 #
 # Based on the upstream `components.yaml` manifest:
@@ -169,7 +169,7 @@ spec:
         - --kubelet-preferred-address-types=InternalIP,Hostname,ExternalIP
         - --kubelet-use-node-status-port
         - --metric-resolution=15s
-        image: registry.k8s.io/metrics-server/metrics-server:v0.9.0
+        image: registry.k8s.io/metrics-server/metrics-server:v0.9.2
         imagePullPolicy: IfNotPresent
         livenessProbe:
           failureThreshold: 3

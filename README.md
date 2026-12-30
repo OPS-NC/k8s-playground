@@ -191,8 +191,8 @@ install scripts never test the distribution through scattered `if`s, they read v
 | **PodSecurity (cluster level)** | `baseline` **enforced** → a privileged pod needs a namespace labelled `privileged`, otherwise it fails **silently** | no level enforced → the same labels unblock nothing, they document intent | `PODSECURITY_DEFAULT` |
 | **Filesystem** | immutable: `/` and `/usr` read-only, only `/var` is writable | ordinary, everything is writable | — |
 | **local-path-provisioner** | `/var/local-path-provisioner` | `/opt/local-path-provisioner` (upstream path) | `LOCAL_PATH_DIR` |
-| **iSCSI prerequisite (Longhorn)** | an **extension** (`iscsi-tools`) baked into the installer image (not fixable at runtime) + `rshared` kubelet mount via `talosctl patch mc` | a **package** (`open-iscsi`) installed by `provision.sh`; `/var/lib/longhorn` is an ordinary directory | `LONGHORN_PREP_REQUIRED` |
-| **kube-proxy** | **optional** — `cluster.proxy.disabled: true` in the machine config | **optional** — `kubeadm init --skip-phases=addon/kube-proxy` | `KUBE_PROXY_REPLACEABLE` |
+| **iSCSI prerequisite (Longhorn)** | an **extension** (`iscsi-tools`) baked into the installer image (not fixable at runtime) + a `longhorn` user volume via `talosctl patch mc` | a **package** (`open-iscsi`) installed by `provision.sh`; `/var/lib/longhorn` is an ordinary directory | `LONGHORN_PREP_REQUIRED`, `LONGHORN_DATA_PATH` |
+| **kube-proxy** | **optional** — `KubeProxyConfig enabled: false` in the machine config | **optional** — `kubeadm init --skip-phases=addon/kube-proxy` | `KUBE_PROXY_REPLACEABLE` |
 | **Cilium — IPAM** | `ipam.mode=kubernetes` (podCIDRs come from kube-controller-manager) | `ipam.mode=cluster-pool` (the Cilium operator carves the pod CIDR) | `CILIUM_IPAM_MODE` |
 | **Cilium — OS values** | `cgroup.autoMount=false` + `cgroup.hostRoot` + explicit capabilities (**required**) | none: the chart defaults are the right ones, forcing them would be **harmful** | `cilium_specific_sets()` |
 | **Calico** | `flexVolumePath: None` and CSI `None` **mandatory** (`/usr` is read-only) | same settings, but purely as a slim-down | (shared manifest) |
@@ -300,23 +300,23 @@ Audited on **1 August 2026**: everything is on the latest stable release publish
 
 | Component | Chart / image | Version | Where | Variable |
 |---|---|---|---|---|
-| Cilium | `cilium/cilium` | `1.20.0` | `cilium/cilium-up.sh` | `CILIUM_VERSION` |
+| Cilium | `cilium/cilium` | `1.20.6` | `cilium/cilium-up.sh` | `CILIUM_VERSION` |
 | Calico | `projectcalico/tigera-operator` | `v3.32.1` | `calico/calico-up.sh` | `CALICO_VERSION` |
 | MetalLB | `metallb/metallb` | `0.16.1` | `metallb/metallb-up.sh` | `METALLB_VERSION` |
-| Envoy Gateway | `oci://docker.io/envoyproxy/gateway-helm` | `1.8.3` | `platform-up.sh` | `ENVOY_GW_VERSION` |
+| Envoy Gateway | `oci://docker.io/envoyproxy/gateway-helm` | `1.10.1` | `platform-up.sh` | `ENVOY_GW_VERSION` |
 | cert-manager | `jetstack/cert-manager` | `v1.21.1` | `platform-up.sh` | `CERT_MANAGER_VERSION` |
-| metrics-server | image `registry.k8s.io/…` | `v0.9.0` | `metric-server.yaml` | — |
-| Longhorn | `longhorn/longhorn` | `1.12.0` | `longhorn/longhorn-up.sh` | `LONGHORN_VERSION` |
+| metrics-server | image `registry.k8s.io/…` | `v0.9.2` | `metric-server.yaml` | — |
+| Longhorn | `longhorn/longhorn` | `1.13.1` | `longhorn/longhorn-up.sh` | `LONGHORN_VERSION` |
 | Velero | `vmware-tanzu/velero` | `12.1.0` (app v1.18.1) | `velero/velero-up.sh` | `VELERO_VERSION` |
 | velero-plugin-for-aws | image `velero/velero-plugin-for-aws` | `v1.14.2` | `velero/velero-up.sh` | `VELERO_AWS_PLUGIN_VERSION` |
 | Velero UI | `otwld/velero-ui` | `0.15.0` (app 0.10.2) | `velero/velero-up.sh` | `VELERO_UI_VERSION` |
 | local-path-provisioner | image `rancher/…` | `v0.0.36` | `local-path-storage/local-path-storage.yaml` | — |
-| CloudNativePG | `cnpg/cloudnative-pg` | `0.29.0` (app 1.30.0) | `cloudnative-pg/cloudnative-pg-up.sh` | `CNPG_VERSION` |
-| Keycloak | `keycloak-k8s-resources` (operator **and** server) | `26.7.0` | `keycloak/keycloak-up.sh` | `KEYCLOAK_VERSION` |
-| Dex | `dex/dex` | `0.24.1` (app v2.44.0) | `dex/dex-up.sh` | `DEX_VERSION` |
+| CloudNativePG | `cnpg/cloudnative-pg` | `0.30.0` (app 1.31.0) | `cloudnative-pg/cloudnative-pg-up.sh` | `CNPG_VERSION` |
+| Keycloak | `keycloak-k8s-resources` (operator **and** server) | `26.8.4` | `keycloak/keycloak-up.sh` | `KEYCLOAK_VERSION` |
+| Dex | `dex/dex` | `0.26.0` (app v2.46.0) | `dex/dex-up.sh` | `DEX_VERSION` |
 | kubelogin | host binary `kubectl oidc-login` | `v1.36.3` (reference) | `dex/README.md` | — |
-| Vault | `hashicorp/vault` | `0.34.0` | `vault-cluster/vault-up.sh` | `VAULT_CHART_VERSION` |
-| Vault Secrets Operator | `hashicorp/vault-secrets-operator` | `1.5.0` | `vault-secret-operator/vso-up.sh` | `VSO_VERSION` |
+| Vault | `hashicorp/vault` | `0.35.0` | `vault-cluster/vault-up.sh` | `VAULT_CHART_VERSION` |
+| Vault Secrets Operator | `hashicorp/vault-secrets-operator` | `2.0.0` | `vault-secret-operator/vso-up.sh` | `VSO_VERSION` |
 | kube-prometheus-stack | `prometheus-community/…` | `88.0.1` (op. v0.93.0) | `observability/observability-up.sh` | `KPS_VERSION` |
 | Loki | `grafana/loki` | `7.2.0` (app 3.6.11) | idem | `LOKI_VERSION` |
 | Alloy | `grafana/alloy` | `1.11.0` (app v1.18.0) | idem | `ALLOY_VERSION` |
@@ -325,7 +325,7 @@ Audited on **1 August 2026**: everything is on the latest stable release publish
 | Kyverno | `kyverno/kyverno` | `3.8.2` (app v1.18.2) | `kyverno/kyverno-up.sh` | `KYVERNO_VERSION` |
 | Policy Reporter | `policy-reporter/policy-reporter` | `3.9.1` | `kyverno/`, `trivy-operator/` | `POLICY_REPORTER_VERSION` |
 | Trivy Operator | `aqua/trivy-operator` | `0.34.0` (app 0.32.0) | `trivy-operator/…-up.sh` | `TRIVY_OPERATOR_VERSION` |
-| Argo CD | `argo/argo-cd` | `10.2.2` (app v3.4.6) | `argocd/argocd-up.sh` | `ARGOCD_VERSION` |
+| Argo CD | `argo/argo-cd` | `10.21.2` (app v3.6.7) | `argocd/argocd-up.sh` | `ARGOCD_VERSION` |
 | chaoskube | `chaoskube/chaoskube` | `0.6.0` (app 0.39.0) | `chaos-kube/chaoskube-up.sh` | `CHAOSKUBE_VERSION` |
 | flannel | `flannel/flannel` | not pinned (latest: `v0.28.8`) | `platform-up.sh` | `FLANNEL_VERSION` |
 

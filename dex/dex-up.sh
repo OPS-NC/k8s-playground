@@ -43,7 +43,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 k8s_init "$@"
 
 # --- Pinned versions (overridable through an environment variable) -----------
-DEX_VERSION="${DEX_VERSION:-0.24.1}"       # app v2.44.0
+DEX_VERSION="${DEX_VERSION:-0.26.0}"       # app v2.46.0
 NS="${NS:-dex}"
 KC_NS="${KC_NS:-keycloak}"
 REALM="${REALM:-lab}"

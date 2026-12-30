@@ -19,7 +19,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 k8s_init "$@"
 
 # --- Pinned versions (overridable through an environment variable) -----------
-CNPG_VERSION="${CNPG_VERSION:-0.29.0}"          # app v1.30.0
+CNPG_VERSION="${CNPG_VERSION:-0.30.0}"          # app v1.31.0
 
 need kubectl helm
 require_apiserver
