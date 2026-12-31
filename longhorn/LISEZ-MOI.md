@@ -212,7 +212,7 @@ curl --resolve "longhorn.${LAB_DOMAIN}:443:192.168.56.200" "https://longhorn.${L
 
 ### Pourquoi `longhorn-r1` (1 réplica)
 
-Le `Vagrantfile` n'attache **aucun disque supplémentaire** : Longhorn partage le disque unique
+Par défaut, le `Vagrantfile` n'attache **aucun disque supplémentaire** (voir plus bas pour en ajouter un) : Longhorn partage le disque unique
 de la box avec l'OS, les images conteneurs et etcd. Empiler des volumes 3-réplicas y déclenche
 des `ReplicaSchedulingFailure` (et des évictions `DiskPressure` avant ça). `longhorn-r1` divise
 la conso par ~3 pour les cas où la réplication bloc est superflue : donnée reconstructible
@@ -227,7 +227,7 @@ seule fois** ici, consommée ailleurs.
 Longhorn 1.10+ recommande un disque dédié. Ici, par défaut, on reste sur le disque
 unique de la VM (`/var/lib/longhorn` sur kubeadm, `/var/mnt/longhorn` sur Talos). Pour faire propre :
 
-1. **VirtualBox** : attacher un `.vdi` supplémentaire par worker (contrôleur SATA, port
+1. **VirtualBox (kubeadm)** : attacher un `.vdi` supplémentaire par worker (contrôleur SATA, port
    suivant) — nécessite un ajout dans le `Vagrantfile` (bloc
    `vb.customize ["createhd", …]` / `["storageattach", …]`).
 2. **Debian** : partitionner, formater et monter de façon persistante, puis pointer
@@ -242,9 +242,14 @@ unique de la VM (`/var/lib/longhorn` sur kubeadm, `/var/mnt/longhorn` sur Talos)
      --reuse-values --set defaultSettings.defaultDataPath=/mnt/longhorn
    ```
    Aucun patch de propagation de montage à faire — c'était une contrainte Talos.
-3. **Talos** : dans `patch-longhorn.yaml`, remplacer `volumeType: directory` par
-   `volumeType: disk` et un `provisioning.diskSelector` (p. ex. `match: '!system_disk'`). Le
-   chemin de montage ne change pas, donc rien ne change côté Longhorn.
+3. **Talos** : automatisé. Mettre `WK_DATA_DISK_GB=100` dans `lab.env`, redémarrer chaque worker
+   (lab existant) ou lancer `vagrant up` (nouveau lab), puis `longhorn-up.sh`. Il applique
+   `patch-longhorn-data.yaml` (monté sur `/var/mnt/longhorn-data`) et enregistre le disque sous le
+   nom `data-disk` sur chaque node Longhorn, à côté du disque par défaut. Les réplicas existants ne
+   se déplacent pas tout seuls.
+
+   > ⚠️ Ne pas utiliser `!system_disk` seul comme sélecteur : les volumes Longhorn attachés sont des
+   > disques iSCSI sur le node, et y correspondent aussi.
 
 ## ✅ Vérifier
 

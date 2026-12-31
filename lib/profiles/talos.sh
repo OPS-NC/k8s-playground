@@ -77,6 +77,8 @@ LOCAL_PATH_DIR="/var/local-path-provisioner"
 LONGHORN_PREP_REQUIRED=true
 # Talos always mounts the user volume `longhorn` here; not configurable.
 LONGHORN_DATA_PATH="/var/mnt/longhorn"
+# Mount path of the workers' optional second disk (patch-longhorn-data.yaml, WK_DATA_DISK_GB).
+LONGHORN_EXTRA_DISK_PATH="/var/mnt/longhorn-data"
 
 # --- Backup (velero/) ---------------------------------------------------------
 # Velero's node-agent reads the volume data where the KUBELET has already mounted it, through a

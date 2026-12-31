@@ -209,7 +209,7 @@ curl --resolve "longhorn.${LAB_DOMAIN}:443:192.168.56.200" "https://longhorn.${L
 
 ### Why `longhorn-r1` (1 replica)
 
-The `Vagrantfile` attaches **no extra disk**: Longhorn shares the box's single virtual disk with
+By default the `Vagrantfile` attaches **no extra disk** (see below to add one): Longhorn shares the box's single virtual disk with
 the OS, the container images and etcd. Stacking 3-replica volumes on it triggers
 `ReplicaSchedulingFailure` (and `DiskPressure` evictions before that). `longhorn-r1` cuts
 consumption by ~3 for the cases where block replication is pointless: rebuildable data
@@ -224,7 +224,7 @@ Defined **once** here, consumed elsewhere.
 Longhorn 1.10+ recommends a dedicated disk. Here, by default, we stay on the VM's
 single disk (`/var/lib/longhorn` on kubeadm, `/var/mnt/longhorn` on Talos). To do it properly:
 
-1. **VirtualBox**: attach one extra `.vdi` per worker (SATA controller, next port) — this needs
+1. **VirtualBox (kubeadm)**: attach one extra `.vdi` per worker (SATA controller, next port) — this needs
    an addition to the `Vagrantfile` (a `vb.customize ["createhd", …]` / `["storageattach", …]`
    block).
 2. **Debian**: partition, format and mount it persistently, then point `defaultDataPath` at it:
@@ -238,9 +238,13 @@ single disk (`/var/lib/longhorn` on kubeadm, `/var/mnt/longhorn` on Talos). To d
      --reuse-values --set defaultSettings.defaultDataPath=/mnt/longhorn
    ```
    No mount-propagation patch is needed — that was a Talos constraint.
-3. **Talos**: in `patch-longhorn.yaml`, replace `volumeType: directory` with `volumeType: disk`
-   and a `provisioning.diskSelector` (e.g. `match: '!system_disk'`). The mount path does not
-   change, so nothing changes on the Longhorn side.
+3. **Talos**: automated. Set `WK_DATA_DISK_GB=100` in `lab.env`, then restart each worker (existing
+   lab) or run `vagrant up` (new lab), then `longhorn-up.sh`. It applies `patch-longhorn-data.yaml`
+   (mounted on `/var/mnt/longhorn-data`) and registers the disk as `data-disk` on every Longhorn
+   node, next to the default one. Existing replicas do not move by themselves.
+
+   > ⚠️ Do not use `!system_disk` alone as a disk selector: attached Longhorn volumes are iSCSI
+   > disks on the node, and match it too.
 
 ## ✅ Verify
 
