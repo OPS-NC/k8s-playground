@@ -95,6 +95,25 @@ if [ "$LONGHORN_PREP_REQUIRED" = "true" ]; then
     done
     fail "${ip}: the longhorn user volume is not ready (talosctl -n ${ip} get volumestatus u-longhorn)"
   done
+
+  # Optional second disk of the workers (WK_DATA_DISK_GB, attached by the lab's Vagrantfile).
+  DATA_DISK_GB="$(read_param WK_DATA_DISK_GB 0)"
+  if [ "$DATA_DISK_GB" -gt 0 ]; then
+    log "[Talos] dedicated ${DATA_DISK_GB} GB disk on ${LONGHORN_EXTRA_DISK_PATH} (patch-longhorn-data.yaml)"
+    for ip in "${worker_ips[@]}"; do
+      if ! talosctl -n "$ip" get volumestatus u-longhorn-data >/dev/null 2>&1; then
+        echo "    ${ip}: applying the patch…"
+        talosctl -n "$ip" patch mc --patch "@${HERE}/patch-longhorn-data.yaml"
+      fi
+      for _ in $(seq 1 60); do
+        talosctl -n "$ip" get volumestatus u-longhorn-data -o yaml 2>/dev/null | grep -q 'phase: ready' \
+          && { echo "    ${ip}: ready"; continue 2; }
+        sleep 2
+      done
+      fail "${ip}: the longhorn-data volume is not ready. Is the disk attached? A worker created
+        before WK_DATA_DISK_GB was set needs a restart: talosctl -n ${ip} shutdown, then vagrant up"
+    done
+  fi
 fi
 
 # --- Number of storage nodes: DETECTED, not derived from lab.env ------------
@@ -145,6 +164,26 @@ helm upgrade --install longhorn longhorn/longhorn \
   --wait --timeout 10m
 kubectl -n longhorn-system rollout status deploy/longhorn-driver-deployer --timeout=300s
 kubectl apply -f "${HERE}"/longhorn-r1-storageclass.yaml
+
+# Longhorn only creates the default disk by itself: the dedicated one is declared on each node.
+# A merge patch adds it NEXT TO the default disk, and leaves later UI settings (tags, eviction)
+# alone since an already declared disk is skipped. 10 % is kept free for the filesystem.
+if [ "${DATA_DISK_GB:-0}" -gt 0 ]; then
+  for node in $(kubectl get nodes -l '!node-role.kubernetes.io/control-plane' -o jsonpath='{.items[*].metadata.name}'); do
+    for _ in $(seq 1 60); do
+      kubectl -n longhorn-system get nodes.longhorn.io "$node" >/dev/null 2>&1 && break
+      sleep 2
+    done
+    # No `| grep -q`: it closes the pipe on the first match, and `pipefail` turns that into a miss.
+    disk_paths="$(kubectl -n longhorn-system get nodes.longhorn.io "$node" -o jsonpath='{.spec.disks.*.path}')"
+    if [[ " ${disk_paths} " == *" ${LONGHORN_EXTRA_DISK_PATH} "* ]]; then
+      echo "    ${node}: dedicated disk already registered"
+    else
+      kubectl -n longhorn-system patch nodes.longhorn.io "$node" --type merge -p \
+        "{\"spec\":{\"disks\":{\"data-disk\":{\"path\":\"${LONGHORN_EXTRA_DISK_PATH}\",\"diskType\":\"filesystem\",\"allowScheduling\":true,\"evictionRequested\":false,\"storageReserved\":$((DATA_DISK_GB * 1073741824 / 10)),\"tags\":[]}}}}"
+    fi
+  done
+fi
 
 # ============================================================================
 log "[3/3] HTTPRoute longhorn.${LAB_DOMAIN}"

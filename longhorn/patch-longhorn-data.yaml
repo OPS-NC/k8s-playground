@@ -1,0 +1,17 @@
+# Talos machine config patch: the workers' DEDICATED Longhorn disk.
+#
+# Applied by `longhorn-up.sh` when the lab declares one (`WK_DATA_DISK_GB` > 0 in lab.env), on
+# top of patch-longhorn.yaml. Talos partitions and formats the disk, then mounts it on
+# /var/mnt/longhorn-data with the mount propagation Longhorn needs. No reboot.
+#
+# ⚠️ `!system_disk` alone is NOT a safe selector here: an attached Longhorn volume shows up on
+# the node as an iSCSI disk, which would match too. Hence the SATA transport.
+apiVersion: v1alpha1
+kind: UserVolumeConfig
+name: longhorn-data
+volumeType: disk
+provisioning:
+  diskSelector:
+    match: disk.transport == "sata" && !system_disk && !disk.readonly && !disk.cdrom
+filesystem:
+  type: xfs

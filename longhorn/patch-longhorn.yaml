@@ -6,10 +6,9 @@
 # `/var/mnt/<name>` and hands it to the kubelet with the bidirectional mount propagation
 # longhorn-manager needs.
 #
-# `volumeType: directory`: a plain directory of the EPHEMERAL partition, because the lab's VMs
-# have a single disk. With a dedicated disk, replace it by `volumeType: disk` + a
-# `provisioning.diskSelector` (see the README, "Dedicated disk" section): same mount path,
-# nothing else to change.
+# `volumeType: directory`: a plain directory of the EPHEMERAL partition, so that it works
+# on VMs with a single disk. A dedicated disk comes IN ADDITION, as a second volume:
+# see patch-longhorn-data.yaml.
 #
 # The name decides the path: `longhorn` => /var/mnt/longhorn, which must stay equal to
 # LONGHORN_DATA_PATH in lib/profiles/talos.sh.
